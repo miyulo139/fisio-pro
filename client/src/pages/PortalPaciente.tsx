@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 
 import neckStretchImg from '@assets/image_1760280260557.png';
-import bridgeImg from '@assets/image_1760280303494.png';
+import bridgeImg from '@assets/image_1760280715573.png';
 import neckRotationImg from '@assets/image_1760280488286.png';
 import plankImg from '@assets/image_1760280605008.png';
 import shoulderImg from '@assets/image_1760280684928.png';
