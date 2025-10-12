@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { CheckCircle2, Circle, Play, Clock, Target } from 'lucide-react';
+import { CheckCircle2, Circle, Play, Clock, Target, Maximize2 } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -125,9 +125,9 @@ export default function PortalPaciente() {
         <Card className="mb-8">
           <CardHeader>
             <CardTitle>Tu Progreso</CardTitle>
-            <CardDescription>
+            <p className="text-sm text-muted-foreground">
               Has completado {completedCount} de {totalCount} ejercicios asignados
-            </CardDescription>
+            </p>
           </CardHeader>
           <CardContent>
             <div className="space-y-2">
@@ -191,38 +191,48 @@ export default function PortalPaciente() {
                     </div>
                   </div>
 
-                  <p className="text-sm">{exercise.instructions}</p>
-
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button className="w-full" data-testid={`button-watch-video-${exercise.id}`}>
-                        <Play className="h-4 w-4 mr-2" />
-                        Ver Video Tutorial
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="max-w-4xl">
-                      <DialogHeader>
-                        <DialogTitle>{exercise.name}</DialogTitle>
-                        <DialogDescription>
-                          {exercise.category} • {exercise.duration} • {exercise.difficulty}
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="aspect-video bg-black rounded-md overflow-hidden">
-                        <iframe
-                          width="100%"
-                          height="100%"
-                          src={exercise.videoUrl}
-                          title={exercise.name}
-                          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                          allowFullScreen
-                        ></iframe>
-                      </div>
-                      <div className="space-y-2">
-                        <h4 className="font-semibold">Instrucciones:</h4>
-                        <p className="text-sm text-muted-foreground">{exercise.instructions}</p>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
+                  <div className="relative aspect-video bg-black rounded-md overflow-hidden group">
+                    <iframe
+                      width="100%"
+                      height="100%"
+                      src={exercise.videoUrl}
+                      title={exercise.name}
+                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                      allowFullScreen
+                      className="pointer-events-none"
+                    ></iframe>
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer flex items-center justify-center">
+                          <div className="bg-primary text-primary-foreground rounded-full p-4">
+                            <Maximize2 className="h-6 w-6" />
+                          </div>
+                        </div>
+                      </DialogTrigger>
+                      <DialogContent className="max-w-4xl">
+                        <DialogHeader>
+                          <DialogTitle>{exercise.name}</DialogTitle>
+                          <DialogDescription>
+                            {exercise.category} • {exercise.duration} • {exercise.difficulty}
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="aspect-video bg-black rounded-md overflow-hidden">
+                          <iframe
+                            width="100%"
+                            height="100%"
+                            src={exercise.videoUrl}
+                            title={exercise.name}
+                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                            allowFullScreen
+                          ></iframe>
+                        </div>
+                        <div className="space-y-2">
+                          <h4 className="font-semibold">Instrucciones:</h4>
+                          <p className="text-sm text-muted-foreground">{exercise.instructions}</p>
+                        </div>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
                 </CardContent>
               </Card>
             ))}
