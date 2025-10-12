@@ -33,11 +33,11 @@ export default function Pacientes() {
   }, [searchTerm]);
 
   return (
-    <div className="space-y-6">
+    <div className="p-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold">Pacientes</h1>
-          <p className="text-muted-foreground mt-1">{filteredAndSortedPatients.length} pacientes registrados</p>
+          <h1 className="text-4xl font-bold text-foreground">Pacientes</h1>
+          <p className="text-muted-foreground mt-2 text-lg">{filteredAndSortedPatients.length} pacientes registrados</p>
         </div>
         <AddPatientDialog 
           onAddPatient={(patient) => console.log('Nuevo paciente:', patient)}
@@ -45,13 +45,13 @@ export default function Pacientes() {
       </div>
 
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
         <Input
           type="search"
           placeholder="Buscar por nombre, email o teléfono..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          className="pl-9"
+          className="pl-10 h-12 text-base"
           data-testid="input-search-patients"
         />
       </div>
@@ -62,8 +62,8 @@ export default function Pacientes() {
           onViewDetails={(id) => console.log('Ver detalles:', id)}
         />
       ) : (
-        <div className="text-center py-12 border rounded-md">
-          <p className="text-muted-foreground">No se encontraron pacientes</p>
+        <div className="text-center py-16 border rounded-lg bg-card">
+          <p className="text-muted-foreground text-lg">No se encontraron pacientes</p>
         </div>
       )}
     </div>

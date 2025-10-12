@@ -1,30 +1,35 @@
 # Design Guidelines - CRM Fisioterapia
 
-## Design Approach: Material Design System
-**Justification**: Healthcare productivity tool requiring data clarity, efficient workflows, and professional credibility. Material Design provides robust patterns for data-dense applications with excellent information hierarchy.
+## Design Approach: Monday.com-Inspired Modern Workspace
+**Justification**: Healthcare productivity tool requiring data clarity, efficient workflows, and professional credibility with a fresh, modern feel inspired by monday.com's clean and colorful interface.
 
 **Core Principles**:
-- Clinical professionalism with approachable warmth
-- Data clarity above decorative elements
+- Clean, spacious layouts with generous whitespace
+- Vibrant but professional use of color
+- Clear visual hierarchy and organization
+- Friendly yet professional aesthetic
 - Efficient task completion pathways
-- Trust-building through consistency
 
 ## Color Palette
 
 **Light Mode**:
 - Primary: 210 100% 45% (Medical blue - trust and professionalism)
 - Primary Hover: 210 100% 38%
+- Sidebar BG: 210 95% 50% (Vibrant blue sidebar like monday.com)
+- Sidebar Text: 0 0% 100% (White text on blue)
 - Background: 0 0% 98%
 - Surface: 0 0% 100%
 - Border: 220 13% 91%
 - Text Primary: 220 9% 15%
 - Text Secondary: 220 9% 46%
-- Success: 142 76% 36% (completed sessions)
-- Warning: 38 92% 50% (scheduling conflicts)
+- Success: 142 76% 36%
+- Warning: 38 92% 50%
 
 **Dark Mode**:
 - Primary: 210 100% 60%
 - Primary Hover: 210 100% 68%
+- Sidebar BG: 210 90% 25% (Darker vibrant blue)
+- Sidebar Text: 0 0% 100%
 - Background: 220 13% 9%
 - Surface: 220 13% 13%
 - Border: 220 13% 20%
@@ -36,105 +41,103 @@
 **Fonts**: Inter (primary), Roboto (data/numbers)
 
 **Hierarchy**:
-- Dashboard Headers: 2xl/3xl font-semibold
-- Section Titles: xl font-medium
-- Card Headers: lg font-medium
+- Page Headers: 3xl font-bold
+- Section Titles: 2xl font-semibold
+- Card Headers: xl font-semibold
 - Body Text: base font-normal
-- Data Labels: sm font-medium uppercase tracking-wide
+- Data Labels: sm font-medium
 - Numbers/Stats: 3xl/4xl font-bold (Roboto)
 
 ## Layout System
 
-**Spacing Units**: Tailwind 4, 6, 8, 12, 16 (consistent rhythm)
+**Spacing Units**: Generous spacing (6, 8, 12, 16, 20, 24) for breathing room
 
 **Grid Structure**:
-- Sidebar navigation: Fixed 64 (collapsed) / 256px (expanded)
-- Main content: max-w-7xl with px-6 lg:px-8
-- Dashboard cards: grid-cols-1 md:grid-cols-2 lg:grid-cols-3
-- Stats summary: 4-column grid on desktop
+- Vibrant colored sidebar: Fixed 16rem width
+- Main content: Full width with p-6 lg:p-8
+- Dashboard cards: grid with gap-6
+- Generous padding throughout
 
 ## Core Components
 
+**Sidebar (Monday.com style)**:
+- Vibrant blue background
+- White text and icons
+- Active state: Slightly lighter blue with subtle glow
+- Hover state: Subtle white overlay
+- Section dividers with subtle white lines
+- Logo area at top with brand color
+
 **Dashboard Stats Cards**:
-- Elevated surface with subtle shadow
-- Large numeric display (4xl Roboto Bold)
-- Icon indicator (left-aligned, muted primary)
-- Label below number (sm uppercase)
-- Trend indicator with arrow (success/warning colors)
+- Clean white cards with subtle border
+- Large numeric display (3xl font-bold)
+- Colored icon indicators (matching category)
+- Hover effect: subtle shadow elevation
+- More rounded corners (lg)
+
+**Headers**:
+- Larger, bolder page titles
+- Breadcrumb or context indicators
+- Action buttons prominently displayed
+- Clean horizontal dividers
 
 **Data Tables**:
-- Zebra striping for row distinction
-- Sticky header on scroll
-- Hover state on rows (subtle background change)
-- Action buttons right-aligned
-- Sortable column headers with icon indicators
+- Clean borders between rows
+- Rounded corners on container
+- Hover state: light background
+- Action buttons: colored, rounded
+- More visual separation
 
-**Calendar/Schedule View**:
-- Week/Month toggle tabs
-- Time slots in 30min increments
-- Color-coded appointment blocks
-- Drag-to-reschedule capability (visual feedback)
-- Current time indicator line
-
-**Forms (Patient/Appointment)**:
-- Floating labels on focus
-- Clear validation states (border colors)
-- Grouped related fields with dividers
-- Action buttons bottom-right
-- Auto-save indicator
-
-**Charts (Statistics)**:
-- Bar charts for daily sessions (Chart.js/Recharts)
-- Line graph for monthly revenue trend
-- Donut chart for treatment type distribution
-- Neutral gray palette with primary accent
-- Clean axis labels, gridlines at 25% opacity
+**Buttons**:
+- More rounded (rounded-lg)
+- Bold text
+- Generous padding
+- Vibrant primary color
+- Ghost variants for secondary actions
 
 **Navigation**:
-- Fixed left sidebar with icons + labels
-- Active state: primary background, white text
-- Collapsed mode shows only icons
-- Section headers (uppercase, xs, text-secondary)
-
-**Modals/Drawers**:
-- Slide-in from right for forms (w-96/w-full)
-- Center modal for confirmations (max-w-md)
-- Overlay backdrop: bg-black/50
-- Smooth transitions (300ms ease)
+- Fixed left sidebar with vibrant background
+- White icons and text
+- Active state: lighter background
+- Smooth transitions
+- Grouped menu items with labels
 
 ## Interaction Patterns
 
 **Micro-interactions**:
-- Subtle scale on card hover (scale-102)
-- Smooth transitions on all state changes
-- Loading skeleton screens for data fetch
-- Toast notifications bottom-right
+- Smooth hover transitions
+- Subtle scale on important elements
+- Color changes on interactive elements
+- Toast notifications with colors
+- Loading states with animations
 
-**Animations**: Use sparingly
-- Page transitions: Fade in main content (200ms)
-- Card entrance: Stagger by 50ms
-- No decorative animations
+**Animations**:
+- Smooth page transitions
+- Card entrance animations
+- Subtle hover effects throughout
 
 ## Key Screens Layout
 
 **Dashboard**:
-- 4-stat summary top (patients, revenue, sessions, avg/day)
-- 2-column below: Revenue chart (left 2/3) + Quick actions (right 1/3)
-- Recent appointments table bottom full-width
+- Full-width header with greeting
+- 4-stat summary cards with generous spacing
+- Charts and graphs in clean containers
+- Recent activity in organized table
 
 **Patient Management**:
-- Search/filter bar top
-- Patient cards grid (3 columns desktop)
-- Quick add FAB bottom-right
+- Search bar with filters
+- Grid or list toggle
+- Cards with patient info
+- Quick actions always visible
 
 **Calendar**:
-- Month selector top-left
-- Week/Day view toggle top-right
-- Time grid fills remaining height
-- Side panel for appointment details
+- Full calendar view
+- Color-coded appointments
+- Easy navigation
+- Side panel for details
 
 ## Images
 
-No hero images - utility-focused application. Use icons and data visualization exclusively.
+No hero images - productivity-focused application. Use icons and data visualization.
 
-**Icon System**: Material Icons (via CDN) for consistency with design system.
+**Icon System**: Lucide React icons for consistency.

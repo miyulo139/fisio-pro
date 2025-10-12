@@ -55,11 +55,11 @@ export default function Citas() {
   const completedCount = todayAppointments.filter(apt => apt.status === 'completed').length;
 
   return (
-    <div className="space-y-6">
+    <div className="p-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold">Citas</h1>
-          <p className="text-muted-foreground mt-1">Gestiona tus citas y horarios</p>
+          <h1 className="text-4xl font-bold text-foreground">Citas</h1>
+          <p className="text-muted-foreground mt-2 text-lg">Gestiona tus citas y horarios</p>
         </div>
         <AddAppointmentDialog 
           onAddAppointment={(appointment) => console.log('Nueva cita:', appointment)}
@@ -76,64 +76,67 @@ export default function Citas() {
           />
         </div>
 
-        <div>
+        <div className="space-y-4">
           <Card>
-            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
-              <CardTitle className="text-xl font-medium">
-                Citas del Día
-              </CardTitle>
+            <CardHeader>
+              <CardTitle className="text-lg">Resumen del Día</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-3 rounded-md bg-muted">
-                <div>
-                  <p className="text-2xl font-bold font-mono">
-                    {selectedDate.toLocaleDateString('es-ES', { day: 'numeric' })}
-                  </p>
-                  <p className="text-sm text-muted-foreground">
-                    {selectedDate.toLocaleDateString('es-ES', { month: 'long' })}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-sm text-muted-foreground">Total citas</p>
-                  <p className="text-2xl font-bold">{todayAppointments.length}</p>
+              <div>
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-muted-foreground">Agendadas</span>
+                  <span className="text-2xl font-bold text-primary">{scheduledCount}</span>
                 </div>
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-3 rounded-md border">
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Programadas</p>
-                  <p className="text-xl font-bold mt-1">{scheduledCount}</p>
-                </div>
-                <div className="p-3 rounded-md border">
-                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Completadas</p>
-                  <p className="text-xl font-bold mt-1">{completedCount}</p>
+              <div>
+                <div className="flex justify-between items-center">
+                  <span className="text-sm text-muted-foreground">Completadas</span>
+                  <span className="text-2xl font-bold text-green-600">{completedCount}</span>
                 </div>
               </div>
-
-              <div className="space-y-3 max-h-[400px] overflow-y-auto">
-                {todayAppointments.length > 0 ? (
-                  todayAppointments.map(appointment => (
-                    <AppointmentCard 
-                      key={appointment.id}
-                      id={appointment.id}
-                      patientName={appointment.patientName}
-                      date={appointment.date}
-                      time={appointment.time}
-                      status={appointment.status}
-                      price={appointment.price}
-                      onComplete={(id) => console.log('Completar:', id)}
-                      onCancel={(id) => console.log('Cancelar:', id)}
-                    />
-                  ))
-                ) : (
-                  <div className="text-center py-8">
-                    <p className="text-muted-foreground">No hay citas programadas para este día</p>
-                  </div>
-                )}
+              <div className="border-t pt-4">
+                <div className="flex justify-between items-center">
+                  <span className="text-sm font-medium">Total</span>
+                  <span className="text-2xl font-bold">{todayAppointments.length}</span>
+                </div>
               </div>
             </CardContent>
           </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Ingresos del Día</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-3xl font-bold text-primary">
+                ${completedCount * 150}
+              </div>
+              <p className="text-sm text-muted-foreground mt-1">
+                De {completedCount} sesiones completadas
+              </p>
+            </CardContent>
+          </Card>
         </div>
+      </div>
+
+      <div>
+        <h2 className="text-2xl font-semibold mb-6">Citas del Día</h2>
+        {todayAppointments.length > 0 ? (
+          <div className="space-y-3">
+            {todayAppointments.map(appointment => (
+              <AppointmentCard 
+                key={appointment.id}
+                {...appointment}
+                onComplete={(id) => console.log('Completar:', id)}
+                onCancel={(id) => console.log('Cancelar:', id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-16 border rounded-lg bg-card">
+            <p className="text-muted-foreground text-lg">No hay citas para este día</p>
+          </div>
+        )}
       </div>
     </div>
   );

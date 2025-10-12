@@ -124,32 +124,32 @@ export default function Ejercicios() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="p-8 space-y-8">
       <div>
-        <h1 className="text-3xl font-semibold">Biblioteca de Ejercicios</h1>
-        <p className="text-muted-foreground mt-1">
+        <h1 className="text-4xl font-bold text-foreground">Biblioteca de Ejercicios</h1>
+        <p className="text-muted-foreground mt-2 text-lg">
           Selecciona ejercicios para enviar a tus pacientes
         </p>
       </div>
 
       <div className="flex flex-wrap gap-4">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-5 w-5 text-muted-foreground" />
           <Input
             type="search"
             placeholder="Buscar ejercicios..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="pl-9"
+            className="pl-10 h-12 text-base"
             data-testid="input-search-exercises"
           />
         </div>
         <Select value={categoryFilter} onValueChange={setCategoryFilter}>
-          <SelectTrigger className="w-[180px]" data-testid="select-category">
+          <SelectTrigger className="w-[200px] h-12" data-testid="select-category">
             <SelectValue placeholder="Categoría" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">Todas</SelectItem>
+            <SelectItem value="all">Todas las categorías</SelectItem>
             {categories.map(cat => (
               <SelectItem key={cat} value={cat}>{cat}</SelectItem>
             ))}
@@ -158,14 +158,14 @@ export default function Ejercicios() {
       </div>
 
       {selectedExercises.length > 0 && (
-        <div className="flex flex-wrap items-center gap-4 p-4 bg-primary/5 border border-primary/20 rounded-md">
+        <div className="flex flex-wrap items-center gap-4 p-6 bg-primary/10 border-2 border-primary/30 rounded-lg">
           <div className="flex-1">
-            <p className="font-medium text-sm">
+            <p className="font-semibold text-base">
               {selectedExercises.length} ejercicio(s) seleccionado(s)
             </p>
           </div>
           <Select value={selectedPatient} onValueChange={setSelectedPatient}>
-            <SelectTrigger className="w-[250px]" data-testid="select-patient">
+            <SelectTrigger className="w-[250px] h-12" data-testid="select-patient">
               <SelectValue placeholder="Seleccionar paciente" />
             </SelectTrigger>
             <SelectContent>
@@ -178,18 +178,19 @@ export default function Ejercicios() {
           </Select>
           <Button 
             onClick={handleSendExercises}
+            size="lg"
             data-testid="button-send-exercises"
           >
-            <Send className="h-4 w-4 mr-2" />
+            <Send className="h-5 w-5 mr-2" />
             Enviar Ejercicios
           </Button>
         </div>
       )}
 
-      <div className="border rounded-md">
+      <div className="border rounded-lg overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow>
+            <TableRow className="bg-muted/50">
               <TableHead className="w-12">
                 <Checkbox
                   checked={selectedExercises.length === filteredExercises.length && filteredExercises.length > 0}
@@ -197,10 +198,10 @@ export default function Ejercicios() {
                   data-testid="checkbox-select-all"
                 />
               </TableHead>
-              <TableHead>Ejercicio</TableHead>
-              <TableHead>Categoría</TableHead>
-              <TableHead>Duración</TableHead>
-              <TableHead>Dificultad</TableHead>
+              <TableHead className="font-semibold">Ejercicio</TableHead>
+              <TableHead className="font-semibold">Categoría</TableHead>
+              <TableHead className="font-semibold">Duración</TableHead>
+              <TableHead className="font-semibold">Dificultad</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -238,8 +239,8 @@ export default function Ejercicios() {
       </div>
 
       {filteredExercises.length === 0 && (
-        <div className="text-center py-12">
-          <p className="text-muted-foreground">No se encontraron ejercicios</p>
+        <div className="text-center py-16">
+          <p className="text-muted-foreground text-lg">No se encontraron ejercicios</p>
         </div>
       )}
     </div>

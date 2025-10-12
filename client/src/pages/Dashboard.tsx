@@ -40,13 +40,13 @@ export default function Dashboard() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="p-8 space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-semibold">Dashboard</h1>
-          <p className="text-muted-foreground mt-1">Resumen de tu práctica de fisioterapia</p>
+          <h1 className="text-4xl font-bold text-foreground">Dashboard</h1>
+          <p className="text-muted-foreground mt-2 text-lg">Resumen de tu práctica de fisioterapia</p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-3">
           <AddAppointmentDialog 
             onAddAppointment={(appointment) => console.log('Nueva cita:', appointment)}
           />
@@ -89,7 +89,7 @@ export default function Dashboard() {
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold mb-4">Citas Recientes (Hoy y Ayer)</h2>
+        <h2 className="text-2xl font-semibold mb-6">Citas Recientes (Hoy y Ayer)</h2>
         <div className="space-y-3">
           {recentAppointments.map(appointment => (
             <AppointmentCard 

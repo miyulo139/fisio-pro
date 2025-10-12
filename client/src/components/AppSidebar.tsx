@@ -3,13 +3,12 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, Calendar, Settings, Activity, Dumbbell } from "lucide-react";
+import { LayoutDashboard, Users, Calendar, Settings, Activity, Dumbbell, Heart } from "lucide-react";
 import { Link, useLocation } from "wouter";
 
 const menuItems = [
@@ -49,21 +48,32 @@ export function AppSidebar() {
   const [location] = useLocation();
 
   return (
-    <Sidebar>
-      <SidebarHeader className="border-b p-4">
-        <h2 className="text-xl font-bold text-primary">Fisio CRM</h2>
+    <Sidebar className="border-none">
+      <SidebarHeader className="border-b border-white/10 p-6">
+        <div className="flex items-center gap-2">
+          <div className="bg-white/10 p-2 rounded-lg">
+            <Heart className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-white">FisioCRM</h2>
+            <p className="text-xs text-white/70">Gestión Médica</p>
+          </div>
+        </div>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="px-3 py-4">
         <SidebarGroup>
-          <SidebarGroupLabel>Menú Principal</SidebarGroupLabel>
           <SidebarGroupContent>
-            <SidebarMenu>
+            <SidebarMenu className="space-y-1">
               {menuItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild isActive={location === item.url}>
+                  <SidebarMenuButton 
+                    asChild 
+                    isActive={location === item.url}
+                    className="sidebar-item-hover rounded-lg px-3 py-2.5 text-white hover:bg-white/10 data-[active=true]:bg-white/15"
+                  >
                     <Link href={item.url} data-testid={`link-${item.title.toLowerCase()}`}>
-                      <item.icon className="h-4 w-4" />
-                      <span>{item.title}</span>
+                      <item.icon className="h-5 w-5" />
+                      <span className="font-medium">{item.title}</span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
