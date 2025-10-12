@@ -15,7 +15,7 @@ import {
 
 import neckStretchImg from '@assets/image_1760280260557.png';
 import bridgeImg from '@assets/image_1760280303494.png';
-import neckRotationImg from '@assets/stock_images/physical_therapy_nec_0778cedc.jpg';
+import neckRotationImg from '@assets/image_1760280488286.png';
 import plankImg from '@assets/stock_images/physiotherapy_plank__430d9b37.jpg';
 import shoulderImg from '@assets/stock_images/physical_therapy_sho_82a13298.jpg';
 
