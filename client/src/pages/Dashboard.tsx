@@ -31,9 +31,12 @@ export default function Dashboard() {
   ];
 
   const recentAppointments = [
-    { id: '1', patientName: 'María González', date: '15 Oct 2025', time: '10:00', status: 'scheduled' as const, price: 150 },
-    { id: '2', patientName: 'Carlos Rodríguez', date: '12 Oct 2025', time: '11:30', status: 'completed' as const, price: 150 },
-    { id: '3', patientName: 'Ana Martínez', date: '13 Oct 2025', time: '15:00', status: 'scheduled' as const, price: 150 },
+    { id: '1', patientName: 'Diego Herrera', date: '11 Oct 2025', time: '09:30', status: 'completed' as const, price: 150 },
+    { id: '2', patientName: 'Laura Fernández', date: '11 Oct 2025', time: '14:00', status: 'completed' as const, price: 150 },
+    { id: '3', patientName: 'Ana Martínez', date: '11 Oct 2025', time: '16:00', status: 'completed' as const, price: 150 },
+    { id: '4', patientName: 'Raúl Medina', date: '12 Oct 2025', time: '09:00', status: 'completed' as const, price: 150 },
+    { id: '5', patientName: 'Gabriela Ortiz', date: '12 Oct 2025', time: '10:30', status: 'completed' as const, price: 150 },
+    { id: '6', patientName: 'Carlos Rodríguez', date: '12 Oct 2025', time: '14:00', status: 'scheduled' as const, price: 150 },
   ];
 
   return (
@@ -86,7 +89,7 @@ export default function Dashboard() {
       </div>
 
       <div>
-        <h2 className="text-xl font-semibold mb-4">Citas Recientes</h2>
+        <h2 className="text-xl font-semibold mb-4">Citas Recientes (Hoy y Ayer)</h2>
         <div className="space-y-3">
           {recentAppointments.map(appointment => (
             <AppointmentCard 
