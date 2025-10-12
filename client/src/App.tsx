@@ -11,6 +11,7 @@ import Pacientes from "@/pages/Pacientes";
 import Citas from "@/pages/Citas";
 import Ejercicios from "@/pages/Ejercicios";
 import Estadisticas from "@/pages/Estadisticas";
+import PortalPaciente from "@/pages/PortalPaciente";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -21,6 +22,7 @@ function Router() {
       <Route path="/citas" component={Citas} />
       <Route path="/ejercicios" component={Ejercicios} />
       <Route path="/estadisticas" component={Estadisticas} />
+      <Route path="/portal-paciente" component={PortalPaciente} />
       <Route component={NotFound} />
     </Switch>
   );
