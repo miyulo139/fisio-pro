@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import PatientCard from '@/components/PatientCard';
+import { useState, useMemo } from 'react';
+import PatientsTable from '@/components/PatientsTable';
 import AddPatientDialog from '@/components/AddPatientDialog';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
@@ -8,25 +8,36 @@ export default function Pacientes() {
   const [searchTerm, setSearchTerm] = useState('');
 
   const patients = [
-    { id: '1', name: 'María González', phone: '+34 612 345 678', email: 'maria.gonzalez@email.com', lastVisit: '15 Oct 2025', totalSessions: 12 },
+    { id: '1', name: 'María González', phone: '+34 612 345 678', email: 'maria.gonzalez@email.com', lastVisit: '11 Oct 2025', totalSessions: 12 },
     { id: '2', name: 'Carlos Rodríguez', phone: '+34 623 456 789', email: 'carlos.rodriguez@email.com', lastVisit: '10 Oct 2025', totalSessions: 8 },
     { id: '3', name: 'Ana Martínez', phone: '+34 634 567 890', email: 'ana.martinez@email.com', lastVisit: '12 Oct 2025', totalSessions: 15 },
     { id: '4', name: 'Juan López', phone: '+34 645 678 901', email: 'juan.lopez@email.com', lastVisit: '08 Oct 2025', totalSessions: 6 },
-    { id: '5', name: 'Laura Fernández', phone: '+34 656 789 012', email: 'laura.fernandez@email.com', lastVisit: '14 Oct 2025', totalSessions: 10 },
-    { id: '6', name: 'Pedro Sánchez', phone: '+34 667 890 123', email: 'pedro.sanchez@email.com', lastVisit: '11 Oct 2025', totalSessions: 7 },
+    { id: '5', name: 'Laura Fernández', phone: '+34 656 789 012', email: 'laura.fernandez@email.com', lastVisit: '11 Oct 2025', totalSessions: 10 },
+    { id: '6', name: 'Pedro Sánchez', phone: '+34 667 890 123', email: 'pedro.sanchez@email.com', lastVisit: '09 Oct 2025', totalSessions: 7 },
+    { id: '7', name: 'Isabel Torres', phone: '+34 678 901 234', email: 'isabel.torres@email.com', lastVisit: '12 Oct 2025', totalSessions: 9 },
+    { id: '8', name: 'Miguel Ruiz', phone: '+34 689 012 345', email: 'miguel.ruiz@email.com', lastVisit: '10 Oct 2025', totalSessions: 11 },
+    { id: '9', name: 'Carmen Díaz', phone: '+34 690 123 456', email: 'carmen.diaz@email.com', lastVisit: '11 Oct 2025', totalSessions: 14 },
+    { id: '10', name: 'Roberto García', phone: '+34 601 234 567', email: 'roberto.garcia@email.com', lastVisit: '09 Oct 2025', totalSessions: 5 },
+    { id: '11', name: 'Lucía Moreno', phone: '+34 612 345 789', email: 'lucia.moreno@email.com', lastVisit: '08 Oct 2025', totalSessions: 13 },
+    { id: '12', name: 'David Jiménez', phone: '+34 623 456 890', email: 'david.jimenez@email.com', lastVisit: '12 Oct 2025', totalSessions: 8 },
   ];
 
-  const filteredPatients = patients.filter(patient =>
-    patient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    patient.email.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredAndSortedPatients = useMemo(() => {
+    const filtered = patients.filter(patient =>
+      patient.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      patient.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      patient.phone.includes(searchTerm)
+    );
+
+    return filtered.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+  }, [searchTerm]);
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">Pacientes</h1>
-          <p className="text-muted-foreground mt-1">Gestiona tus pacientes</p>
+          <p className="text-muted-foreground mt-1">{filteredAndSortedPatients.length} pacientes registrados</p>
         </div>
         <AddPatientDialog 
           onAddPatient={(patient) => console.log('Nuevo paciente:', patient)}
@@ -37,7 +48,7 @@ export default function Pacientes() {
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input
           type="search"
-          placeholder="Buscar pacientes..."
+          placeholder="Buscar por nombre, email o teléfono..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           className="pl-9"
@@ -45,18 +56,13 @@ export default function Pacientes() {
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filteredPatients.map(patient => (
-          <PatientCard 
-            key={patient.id}
-            {...patient}
-            onViewDetails={(id) => console.log('Ver detalles:', id)}
-          />
-        ))}
-      </div>
-
-      {filteredPatients.length === 0 && (
-        <div className="text-center py-12">
+      {filteredAndSortedPatients.length > 0 ? (
+        <PatientsTable 
+          patients={filteredAndSortedPatients}
+          onViewDetails={(id) => console.log('Ver detalles:', id)}
+        />
+      ) : (
+        <div className="text-center py-12 border rounded-md">
           <p className="text-muted-foreground">No se encontraron pacientes</p>
         </div>
       )}

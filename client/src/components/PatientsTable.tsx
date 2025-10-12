@@ -1,0 +1,86 @@
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+interface Patient {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  lastVisit: string;
+  totalSessions: number;
+}
+
+interface PatientsTableProps {
+  patients: Patient[];
+  onViewDetails?: (id: string) => void;
+}
+
+export default function PatientsTable({ patients, onViewDetails }: PatientsTableProps) {
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(n => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  return (
+    <div className="border rounded-md">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Paciente</TableHead>
+            <TableHead>Contacto</TableHead>
+            <TableHead>Última Visita</TableHead>
+            <TableHead className="text-center">Sesiones</TableHead>
+            <TableHead className="text-right">Acciones</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {patients.map((patient) => (
+            <TableRow key={patient.id} className="hover-elevate">
+              <TableCell>
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-9 w-9">
+                    <AvatarFallback className="bg-primary/10 text-primary font-semibold text-sm">
+                      {getInitials(patient.name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="font-medium" data-testid={`patient-name-${patient.id}`}>
+                    {patient.name}
+                  </span>
+                </div>
+              </TableCell>
+              <TableCell>
+                <div className="space-y-1">
+                  <div className="text-sm">{patient.phone}</div>
+                  <div className="text-sm text-muted-foreground truncate max-w-[200px]">
+                    {patient.email}
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell>
+                <span className="text-sm">{patient.lastVisit}</span>
+              </TableCell>
+              <TableCell className="text-center">
+                <span className="font-semibold">{patient.totalSessions}</span>
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => onViewDetails?.(patient.id)}
+                  data-testid={`button-view-patient-${patient.id}`}
+                >
+                  Ver Detalles
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}
