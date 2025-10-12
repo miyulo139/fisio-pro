@@ -70,10 +70,16 @@ export default function CalendarView({
     };
   });
 
+  const isFullyBooked = timeSlots.every(slot => !slot.available);
+
   const modifiers = {
     hasAppointments: (date: Date) => {
       const dateStr = date.toISOString().split('T')[0];
-      return appointmentsByDate[dateStr] > 0;
+      return appointmentsByDate[dateStr] > 0 && appointmentsByDate[dateStr] < workingHours.length;
+    },
+    fullyBooked: (date: Date) => {
+      const dateStr = date.toISOString().split('T')[0];
+      return appointmentsByDate[dateStr] === workingHours.length;
     }
   };
 
@@ -83,6 +89,12 @@ export default function CalendarView({
       textDecoration: 'underline',
       textDecorationColor: 'hsl(var(--primary))',
       textDecorationThickness: '2px',
+    },
+    fullyBooked: {
+      fontWeight: 'bold',
+      backgroundColor: 'hsl(var(--destructive) / 0.15)',
+      color: 'hsl(var(--destructive))',
+      borderRadius: '0.375rem',
     }
   };
 
@@ -119,9 +131,16 @@ export default function CalendarView({
         />
         
         <div>
-          <h3 className="font-semibold mb-3">
-            Horarios - {date?.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
-          </h3>
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="font-semibold">
+              Horarios - {date?.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' })}
+            </h3>
+            {isFullyBooked && (
+              <Badge variant="outline" className="bg-destructive/10 text-destructive border-destructive/20">
+                Completamente Reservado
+              </Badge>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-2 max-h-[300px] overflow-y-auto">
             {timeSlots.map((slot) => (
               <button

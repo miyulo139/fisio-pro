@@ -5,17 +5,29 @@ import AddAppointmentDialog from '@/components/AddAppointmentDialog';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function Citas() {
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date(2025, 9, 15));
 
   const appointments = [
-    { id: '1', patientName: 'María González', date: '15 Oct 2025', time: '10:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
-    { id: '2', patientName: 'Carlos Rodríguez', date: '14 Oct 2025', time: '11:30', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 14) },
-    { id: '3', patientName: 'Ana Martínez', date: '13 Oct 2025', time: '15:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 13) },
-    { id: '4', patientName: 'Juan López', date: '12 Oct 2025', time: '09:00', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 12) },
-    { id: '5', patientName: 'Laura Fernández', date: '11 Oct 2025', time: '16:00', status: 'cancelled' as const, price: 150, dateObj: new Date(2025, 9, 11) },
-    { id: '6', patientName: 'Pedro Sánchez', date: '16 Oct 2025', time: '14:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 16) },
-    { id: '7', patientName: 'Isabel Torres', date: '15 Oct 2025', time: '15:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
-    { id: '8', patientName: 'Miguel Ruiz', date: '15 Oct 2025', time: '16:00', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '1', patientName: 'María González', date: '15 Oct 2025', time: '09:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '2', patientName: 'Carlos Rodríguez', date: '15 Oct 2025', time: '09:30', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '3', patientName: 'Ana Martínez', date: '15 Oct 2025', time: '10:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '4', patientName: 'Juan López', date: '15 Oct 2025', time: '10:30', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '5', patientName: 'Laura Fernández', date: '15 Oct 2025', time: '11:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '6', patientName: 'Pedro Sánchez', date: '15 Oct 2025', time: '11:30', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '7', patientName: 'Isabel Torres', date: '15 Oct 2025', time: '12:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '8', patientName: 'Miguel Ruiz', date: '15 Oct 2025', time: '12:30', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '9', patientName: 'Carmen Díaz', date: '15 Oct 2025', time: '14:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '10', patientName: 'Roberto García', date: '15 Oct 2025', time: '14:30', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '11', patientName: 'Lucía Moreno', date: '15 Oct 2025', time: '15:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '12', patientName: 'David Jiménez', date: '15 Oct 2025', time: '15:30', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '13', patientName: 'Elena Castro', date: '15 Oct 2025', time: '16:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '14', patientName: 'Francisco Ramos', date: '15 Oct 2025', time: '16:30', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '15', patientName: 'Patricia Vega', date: '15 Oct 2025', time: '17:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '16', patientName: 'Antonio Silva', date: '15 Oct 2025', time: '17:30', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '17', patientName: 'Alberto Rosas', date: '14 Oct 2025', time: '11:30', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 14) },
+    { id: '18', patientName: 'Sofía Mendoza', date: '16 Oct 2025', time: '14:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 16) },
+    { id: '19', patientName: 'Diego Herrera', date: '13 Oct 2025', time: '15:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 13) },
+    { id: '20', patientName: 'Valentina Cruz', date: '16 Oct 2025', time: '10:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 16) },
   ];
 
   const appointmentsByDate = appointments.reduce((acc, apt) => {
