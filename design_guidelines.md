@@ -1,4 +1,4 @@
-# Design Guidelines - CRM Fisioterapia
+# Design Guidelines - FisioPro
 
 ## Design Approach: Monday.com-Inspired Modern Workspace
 **Justification**: Healthcare productivity tool requiring data clarity, efficient workflows, and professional credibility with a fresh, modern feel inspired by monday.com's clean and colorful interface.

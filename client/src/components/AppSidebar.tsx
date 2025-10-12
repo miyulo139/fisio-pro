@@ -55,7 +55,7 @@ export function AppSidebar() {
             <Heart className="h-6 w-6 text-white" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-white">FisioCRM</h2>
+            <h2 className="text-xl font-bold text-white">FisioPro</h2>
             <p className="text-xs text-white/70">Gestión Médica</p>
           </div>
         </div>
