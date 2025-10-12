@@ -2,6 +2,7 @@ import { Users, DollarSign, Calendar, TrendingUp } from 'lucide-react';
 import StatCard from '@/components/StatCard';
 import RevenueChart from '@/components/RevenueChart';
 import OccupancyChart from '@/components/OccupancyChart';
+import PatientFeedbackChart from '@/components/PatientFeedbackChart';
 import AppointmentCard from '@/components/AppointmentCard';
 import AddPatientDialog from '@/components/AddPatientDialog';
 import AddAppointmentDialog from '@/components/AddAppointmentDialog';
@@ -28,6 +29,14 @@ export default function Dashboard() {
     { day: 'Vie 11', sessions: 5 },
     { day: 'Sáb 12', sessions: 4 },
     { day: 'Dom 13', sessions: 0 },
+  ];
+
+  const feedbackData = [
+    { category: 'Atención', score: 4.8, responses: 32 },
+    { category: 'Instalaciones', score: 4.5, responses: 30 },
+    { category: 'Resultados', score: 4.7, responses: 35 },
+    { category: 'Puntualidad', score: 4.9, responses: 33 },
+    { category: 'Comunicación', score: 4.6, responses: 31 },
   ];
 
   const recentAppointments = [
@@ -87,6 +96,8 @@ export default function Dashboard() {
         <RevenueChart data={revenueData} />
         <OccupancyChart data={occupancyData} />
       </div>
+
+      <PatientFeedbackChart data={feedbackData} />
 
       <div>
         <h2 className="text-2xl font-semibold mb-6">Citas Recientes (Hoy y Ayer)</h2>
