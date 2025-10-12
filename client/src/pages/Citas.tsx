@@ -1,64 +1,116 @@
 import { useState } from 'react';
 import AppointmentCard from '@/components/AppointmentCard';
+import CalendarView from '@/components/CalendarView';
 import AddAppointmentDialog from '@/components/AddAppointmentDialog';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function Citas() {
-  const [activeTab, setActiveTab] = useState('all');
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
 
   const appointments = [
-    { id: '1', patientName: 'María González', date: '15 Oct 2025', time: '10:00', status: 'scheduled' as const, price: 150 },
-    { id: '2', patientName: 'Carlos Rodríguez', date: '14 Oct 2025', time: '11:30', status: 'completed' as const, price: 150 },
-    { id: '3', patientName: 'Ana Martínez', date: '13 Oct 2025', time: '15:00', status: 'scheduled' as const, price: 150 },
-    { id: '4', patientName: 'Juan López', date: '12 Oct 2025', time: '09:00', status: 'completed' as const, price: 150 },
-    { id: '5', patientName: 'Laura Fernández', date: '11 Oct 2025', time: '16:00', status: 'cancelled' as const, price: 150 },
-    { id: '6', patientName: 'Pedro Sánchez', date: '16 Oct 2025', time: '14:00', status: 'scheduled' as const, price: 150 },
+    { id: '1', patientName: 'María González', date: '15 Oct 2025', time: '10:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '2', patientName: 'Carlos Rodríguez', date: '14 Oct 2025', time: '11:30', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 14) },
+    { id: '3', patientName: 'Ana Martínez', date: '13 Oct 2025', time: '15:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 13) },
+    { id: '4', patientName: 'Juan López', date: '12 Oct 2025', time: '09:00', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 12) },
+    { id: '5', patientName: 'Laura Fernández', date: '11 Oct 2025', time: '16:00', status: 'cancelled' as const, price: 150, dateObj: new Date(2025, 9, 11) },
+    { id: '6', patientName: 'Pedro Sánchez', date: '16 Oct 2025', time: '14:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 16) },
+    { id: '7', patientName: 'Isabel Torres', date: '15 Oct 2025', time: '15:00', status: 'scheduled' as const, price: 150, dateObj: new Date(2025, 9, 15) },
+    { id: '8', patientName: 'Miguel Ruiz', date: '15 Oct 2025', time: '16:00', status: 'completed' as const, price: 150, dateObj: new Date(2025, 9, 15) },
   ];
 
-  const filteredAppointments = appointments.filter(apt => {
-    if (activeTab === 'all') return true;
-    return apt.status === activeTab;
+  const appointmentsByDate = appointments.reduce((acc, apt) => {
+    const dateStr = apt.dateObj.toISOString().split('T')[0];
+    acc[dateStr] = (acc[dateStr] || 0) + 1;
+    return acc;
+  }, {} as Record<string, number>);
+
+  const todayAppointments = appointments.filter(apt => {
+    return apt.dateObj.toDateString() === selectedDate.toDateString();
   });
+
+  const scheduledCount = todayAppointments.filter(apt => apt.status === 'scheduled').length;
+  const completedCount = todayAppointments.filter(apt => apt.status === 'completed').length;
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold">Citas</h1>
-          <p className="text-muted-foreground mt-1">Gestiona tus citas programadas</p>
+          <p className="text-muted-foreground mt-1">Gestiona tus citas y horarios</p>
         </div>
         <AddAppointmentDialog 
           onAddAppointment={(appointment) => console.log('Nueva cita:', appointment)}
         />
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab}>
-        <TabsList>
-          <TabsTrigger value="all" data-testid="tab-all">Todas</TabsTrigger>
-          <TabsTrigger value="scheduled" data-testid="tab-scheduled">Programadas</TabsTrigger>
-          <TabsTrigger value="completed" data-testid="tab-completed">Completadas</TabsTrigger>
-          <TabsTrigger value="cancelled" data-testid="tab-cancelled">Canceladas</TabsTrigger>
-        </TabsList>
-        
-        <TabsContent value={activeTab} className="mt-6">
-          <div className="space-y-3">
-            {filteredAppointments.map(appointment => (
-              <AppointmentCard 
-                key={appointment.id}
-                {...appointment}
-                onComplete={(id) => console.log('Completar:', id)}
-                onCancel={(id) => console.log('Cancelar:', id)}
-              />
-            ))}
-          </div>
-          
-          {filteredAppointments.length === 0 && (
-            <div className="text-center py-12">
-              <p className="text-muted-foreground">No hay citas en esta categoría</p>
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+          <CalendarView 
+            selectedDate={selectedDate}
+            onDateSelect={setSelectedDate}
+            appointmentsByDate={appointmentsByDate}
+          />
+        </div>
+
+        <div>
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 pb-2">
+              <CardTitle className="text-xl font-medium">
+                Citas del Día
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="flex items-center justify-between p-3 rounded-md bg-muted">
+                <div>
+                  <p className="text-2xl font-bold font-mono">
+                    {selectedDate.toLocaleDateString('es-ES', { day: 'numeric' })}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {selectedDate.toLocaleDateString('es-ES', { month: 'long' })}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-sm text-muted-foreground">Total citas</p>
+                  <p className="text-2xl font-bold">{todayAppointments.length}</p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="p-3 rounded-md border">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Programadas</p>
+                  <p className="text-xl font-bold mt-1">{scheduledCount}</p>
+                </div>
+                <div className="p-3 rounded-md border">
+                  <p className="text-xs text-muted-foreground uppercase tracking-wide">Completadas</p>
+                  <p className="text-xl font-bold mt-1">{completedCount}</p>
+                </div>
+              </div>
+
+              <div className="space-y-3 max-h-[400px] overflow-y-auto">
+                {todayAppointments.length > 0 ? (
+                  todayAppointments.map(appointment => (
+                    <AppointmentCard 
+                      key={appointment.id}
+                      id={appointment.id}
+                      patientName={appointment.patientName}
+                      date={appointment.date}
+                      time={appointment.time}
+                      status={appointment.status}
+                      price={appointment.price}
+                      onComplete={(id) => console.log('Completar:', id)}
+                      onCancel={(id) => console.log('Cancelar:', id)}
+                    />
+                  ))
+                ) : (
+                  <div className="text-center py-8">
+                    <p className="text-muted-foreground">No hay citas programadas para este día</p>
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
     </div>
   );
 }
