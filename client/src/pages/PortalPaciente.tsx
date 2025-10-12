@@ -15,7 +15,7 @@ import {
 
 import neckStretchImg from '@assets/image_1760280776983.png';
 import bridgeImg from '@assets/image_1760280715573.png';
-import neckRotationImg from '@assets/image_1760280488286.png';
+import neckRotationImg from '@assets/image_1760281143378.png';
 import plankImg from '@assets/image_1760280605008.png';
 import shoulderImg from '@assets/image_1760280684928.png';
 
