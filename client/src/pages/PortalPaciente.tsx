@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
-import { CheckCircle2, Circle, Play, Clock, Target, Maximize2 } from 'lucide-react';
+import { CheckCircle2, Circle, Play, Clock, Target } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -13,7 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
-import neckStretchImg from '@assets/stock_images/physical_therapy_nec_02864a61.jpg';
+import neckStretchImg from '@assets/image_1760280260557.png';
 import bridgeImg from '@assets/stock_images/physiotherapy_back_b_78286e12.jpg';
 import neckRotationImg from '@assets/stock_images/physical_therapy_nec_0778cedc.jpg';
 import plankImg from '@assets/stock_images/physiotherapy_plank__430d9b37.jpg';
