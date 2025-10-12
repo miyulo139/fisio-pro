@@ -28,6 +28,13 @@ export default function Citas() {
     return apt.dateObj.toDateString() === selectedDate.toDateString();
   });
 
+  const dayAppointmentsForCalendar = todayAppointments.map(apt => ({
+    id: apt.id,
+    patientName: apt.patientName,
+    time: apt.time,
+    status: apt.status
+  }));
+
   const scheduledCount = todayAppointments.filter(apt => apt.status === 'scheduled').length;
   const completedCount = todayAppointments.filter(apt => apt.status === 'completed').length;
 
@@ -49,6 +56,7 @@ export default function Citas() {
             selectedDate={selectedDate}
             onDateSelect={setSelectedDate}
             appointmentsByDate={appointmentsByDate}
+            dayAppointments={dayAppointmentsForCalendar}
           />
         </div>
 

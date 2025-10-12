@@ -1,24 +1,48 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Badge } from "@/components/ui/badge";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { es } from 'date-fns/locale';
+
+interface Appointment {
+  id: string;
+  patientName: string;
+  time: string;
+  status: 'scheduled' | 'completed' | 'cancelled';
+}
 
 interface TimeSlot {
   time: string;
   available: boolean;
   patientName?: string;
   appointmentId?: string;
+  status?: 'scheduled' | 'completed' | 'cancelled';
 }
 
 interface CalendarViewProps {
   onDateSelect?: (date: Date) => void;
   selectedDate?: Date;
   appointmentsByDate?: Record<string, number>;
+  dayAppointments?: Appointment[];
 }
 
-export default function CalendarView({ onDateSelect, selectedDate, appointmentsByDate = {} }: CalendarViewProps) {
+const workingHours = [
+  '09:00', '09:30', '10:00', '10:30', '11:00', '11:30',
+  '12:00', '12:30', '14:00', '14:30', '15:00', '15:30',
+  '16:00', '16:30', '17:00', '17:30'
+];
+
+export default function CalendarView({ 
+  onDateSelect, 
+  selectedDate, 
+  appointmentsByDate = {},
+  dayAppointments = []
+}: CalendarViewProps) {
   const [date, setDate] = useState<Date | undefined>(selectedDate || new Date());
+
+  useEffect(() => {
+    setDate(selectedDate);
+  }, [selectedDate]);
 
   const handleSelect = (newDate: Date | undefined) => {
     setDate(newDate);
@@ -27,24 +51,24 @@ export default function CalendarView({ onDateSelect, selectedDate, appointmentsB
     }
   };
 
-  const timeSlots: TimeSlot[] = [
-    { time: '09:00', available: true },
-    { time: '09:30', available: false, patientName: 'Juan López', appointmentId: '1' },
-    { time: '10:00', available: false, patientName: 'María González', appointmentId: '2' },
-    { time: '10:30', available: true },
-    { time: '11:00', available: true },
-    { time: '11:30', available: false, patientName: 'Carlos Rodríguez', appointmentId: '3' },
-    { time: '12:00', available: true },
-    { time: '12:30', available: true },
-    { time: '14:00', available: true },
-    { time: '14:30', available: true },
-    { time: '15:00', available: false, patientName: 'Ana Martínez', appointmentId: '4' },
-    { time: '15:30', available: true },
-    { time: '16:00', available: false, patientName: 'Pedro Sánchez', appointmentId: '5' },
-    { time: '16:30', available: true },
-    { time: '17:00', available: true },
-    { time: '17:30', available: true },
-  ];
+  const timeSlots: TimeSlot[] = workingHours.map(time => {
+    const appointment = dayAppointments.find(apt => apt.time === time);
+    
+    if (appointment) {
+      return {
+        time,
+        available: false,
+        patientName: appointment.patientName,
+        appointmentId: appointment.id,
+        status: appointment.status
+      };
+    }
+    
+    return {
+      time,
+      available: true
+    };
+  });
 
   const modifiers = {
     hasAppointments: (date: Date) => {
@@ -59,6 +83,21 @@ export default function CalendarView({ onDateSelect, selectedDate, appointmentsB
       textDecoration: 'underline',
       textDecorationColor: 'hsl(var(--primary))',
       textDecorationThickness: '2px',
+    }
+  };
+
+  const getSlotStyle = (slot: TimeSlot) => {
+    if (slot.available) {
+      return 'bg-muted hover-elevate active-elevate-2 text-foreground';
+    }
+    
+    switch (slot.status) {
+      case 'completed':
+        return 'bg-chart-2/10 text-chart-2 cursor-not-allowed';
+      case 'cancelled':
+        return 'bg-destructive/10 text-destructive cursor-not-allowed';
+      default:
+        return 'bg-primary/10 text-primary cursor-not-allowed';
     }
   };
 
@@ -87,13 +126,9 @@ export default function CalendarView({ onDateSelect, selectedDate, appointmentsB
             {timeSlots.map((slot) => (
               <button
                 key={slot.time}
-                className={`p-2 rounded-md text-sm transition-colors ${
-                  slot.available
-                    ? 'bg-muted hover-elevate active-elevate-2 text-foreground'
-                    : 'bg-primary/10 text-primary cursor-not-allowed'
-                }`}
+                className={`p-2 rounded-md text-sm transition-colors ${getSlotStyle(slot)}`}
                 disabled={!slot.available}
-                onClick={() => console.log('Seleccionar hora:', slot.time)}
+                onClick={() => slot.available && console.log('Seleccionar hora:', slot.time)}
                 data-testid={`timeslot-${slot.time}`}
               >
                 <div className="font-medium">{slot.time}</div>
