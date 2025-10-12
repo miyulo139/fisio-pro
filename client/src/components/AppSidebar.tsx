@@ -9,7 +9,7 @@ import {
   SidebarMenuItem,
   SidebarHeader,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, Calendar, Settings, Activity } from "lucide-react";
+import { LayoutDashboard, Users, Calendar, Settings, Activity, Dumbbell } from "lucide-react";
 import { Link, useLocation } from "wouter";
 
 const menuItems = [
@@ -27,6 +27,11 @@ const menuItems = [
     title: "Citas",
     url: "/citas",
     icon: Calendar,
+  },
+  {
+    title: "Ejercicios",
+    url: "/ejercicios",
+    icon: Dumbbell,
   },
   {
     title: "Estadísticas",

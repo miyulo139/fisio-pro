@@ -9,6 +9,7 @@ import ThemeToggle from "@/components/ThemeToggle";
 import Dashboard from "@/pages/Dashboard";
 import Pacientes from "@/pages/Pacientes";
 import Citas from "@/pages/Citas";
+import Ejercicios from "@/pages/Ejercicios";
 import Estadisticas from "@/pages/Estadisticas";
 import NotFound from "@/pages/not-found";
 
@@ -18,6 +19,7 @@ function Router() {
       <Route path="/" component={Dashboard} />
       <Route path="/pacientes" component={Pacientes} />
       <Route path="/citas" component={Citas} />
+      <Route path="/ejercicios" component={Ejercicios} />
       <Route path="/estadisticas" component={Estadisticas} />
       <Route component={NotFound} />
     </Switch>
