@@ -13,13 +13,19 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 
+import neckStretchImg from '@assets/stock_images/physical_therapy_nec_02864a61.jpg';
+import bridgeImg from '@assets/stock_images/physiotherapy_back_b_78286e12.jpg';
+import neckRotationImg from '@assets/stock_images/physical_therapy_nec_0778cedc.jpg';
+import plankImg from '@assets/stock_images/physiotherapy_plank__430d9b37.jpg';
+import shoulderImg from '@assets/stock_images/physical_therapy_sho_82a13298.jpg';
+
 interface AssignedExercise {
   id: string;
   name: string;
   category: string;
   duration: string;
   difficulty: 'Fácil' | 'Moderado' | 'Avanzado';
-  videoUrl: string;
+  imageUrl: string;
   instructions: string;
   completed: boolean;
 }
@@ -35,7 +41,7 @@ export default function PortalPaciente() {
       category: 'Cervical',
       duration: '5 min',
       difficulty: 'Fácil',
-      videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      imageUrl: neckStretchImg,
       instructions: 'Inclina suavemente la cabeza hacia un lado, manteniendo los hombros relajados. Mantén la posición 20-30 segundos.',
       completed: true,
     },
@@ -45,7 +51,7 @@ export default function PortalPaciente() {
       category: 'Lumbar',
       duration: '8 min',
       difficulty: 'Moderado',
-      videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      imageUrl: bridgeImg,
       instructions: 'Acostado boca arriba, rodillas dobladas, eleva la cadera formando una línea recta. Mantén 3-5 segundos y baja.',
       completed: true,
     },
@@ -55,7 +61,7 @@ export default function PortalPaciente() {
       category: 'Cervical',
       duration: '8 min',
       difficulty: 'Moderado',
-      videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      imageUrl: neckRotationImg,
       instructions: 'Gira la cabeza lentamente de un lado a otro, manteniendo la barbilla paralela al suelo. 10 repeticiones por lado.',
       completed: false,
     },
@@ -65,7 +71,7 @@ export default function PortalPaciente() {
       category: 'Lumbar',
       duration: '7 min',
       difficulty: 'Moderado',
-      videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      imageUrl: plankImg,
       instructions: 'Apoya antebrazos y rodillas, mantén la espalda recta. Mantén la posición 20-30 segundos, descansa y repite.',
       completed: false,
     },
@@ -75,7 +81,7 @@ export default function PortalPaciente() {
       category: 'Hombro',
       duration: '5 min',
       difficulty: 'Fácil',
-      videoUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      imageUrl: shoulderImg,
       instructions: 'Realiza círculos lentos con los hombros hacia adelante y hacia atrás. 15 repeticiones en cada dirección.',
       completed: false,
     },
@@ -191,48 +197,41 @@ export default function PortalPaciente() {
                     </div>
                   </div>
 
-                  <div className="relative aspect-video bg-black rounded-md overflow-hidden group">
-                    <iframe
-                      width="100%"
-                      height="100%"
-                      src={exercise.videoUrl}
-                      title={exercise.name}
-                      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                      allowFullScreen
-                      className="pointer-events-none"
-                    ></iframe>
-                    <Dialog>
-                      <DialogTrigger asChild>
-                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer flex items-center justify-center">
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <div className="relative aspect-video rounded-md overflow-hidden group cursor-pointer">
+                        <img
+                          src={exercise.imageUrl}
+                          alt={exercise.name}
+                          className="w-full h-full object-cover"
+                        />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                           <div className="bg-primary text-primary-foreground rounded-full p-4">
-                            <Maximize2 className="h-6 w-6" />
+                            <Play className="h-6 w-6" />
                           </div>
                         </div>
-                      </DialogTrigger>
-                      <DialogContent className="max-w-4xl">
-                        <DialogHeader>
-                          <DialogTitle>{exercise.name}</DialogTitle>
-                          <DialogDescription>
-                            {exercise.category} • {exercise.duration} • {exercise.difficulty}
-                          </DialogDescription>
-                        </DialogHeader>
-                        <div className="aspect-video bg-black rounded-md overflow-hidden">
-                          <iframe
-                            width="100%"
-                            height="100%"
-                            src={exercise.videoUrl}
-                            title={exercise.name}
-                            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                            allowFullScreen
-                          ></iframe>
-                        </div>
-                        <div className="space-y-2">
-                          <h4 className="font-semibold">Instrucciones:</h4>
-                          <p className="text-sm text-muted-foreground">{exercise.instructions}</p>
-                        </div>
-                      </DialogContent>
-                    </Dialog>
-                  </div>
+                      </div>
+                    </DialogTrigger>
+                    <DialogContent className="max-w-4xl">
+                      <DialogHeader>
+                        <DialogTitle>{exercise.name}</DialogTitle>
+                        <DialogDescription>
+                          {exercise.category} • {exercise.duration} • {exercise.difficulty}
+                        </DialogDescription>
+                      </DialogHeader>
+                      <div className="aspect-video rounded-md overflow-hidden">
+                        <img
+                          src={exercise.imageUrl}
+                          alt={exercise.name}
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <h4 className="font-semibold">Instrucciones:</h4>
+                        <p className="text-sm text-muted-foreground">{exercise.instructions}</p>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
                 </CardContent>
               </Card>
             ))}
