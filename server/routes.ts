@@ -228,20 +228,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Appointment not found" });
       }
       
-      // Sync to Google Calendar if connected
-      const { syncAppointmentToCalendar } = require('./googleCalendar');
-      const patient = await storage.getPatient(appointment.patientId);
-      
-      if (patient && appointment.googleCalendarEventId) {
-        await syncAppointmentToCalendar(storage, {
-          id: appointment.id,
-          patientName: patient.name,
-          date: appointment.date,
-          time: appointment.time,
-          duration: 60, // 60 minutes default duration
-          status: appointment.status,
-          googleCalendarEventId: appointment.googleCalendarEventId,
-        });
+      // Sync to Google Calendar if connected (don't fail if sync fails)
+      try {
+        const { syncAppointmentToCalendar } = require('./googleCalendar');
+        const patient = await storage.getPatient(appointment.patientId);
+        
+        if (patient && appointment.googleCalendarEventId) {
+          await syncAppointmentToCalendar(storage, {
+            id: appointment.id,
+            patientName: patient.name,
+            date: appointment.date,
+            time: appointment.time,
+            duration: 60, // 60 minutes default duration
+            status: appointment.status,
+            googleCalendarEventId: appointment.googleCalendarEventId,
+          });
+        }
+      } catch (syncError) {
+        console.error('Google Calendar sync failed:', syncError);
+        // Continue anyway - appointment was updated successfully
       }
       
       res.json(appointment);
@@ -249,6 +254,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ error: "Invalid appointment data", details: error.errors });
       }
+      console.error('Failed to update appointment:', error);
       res.status(500).json({ error: "Failed to update appointment" });
     }
   });

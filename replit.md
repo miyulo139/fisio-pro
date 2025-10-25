@@ -44,6 +44,16 @@ FisioPro es una aplicación web completa de gestión (CRM) diseñada específica
 - Estados: agendada, completada, cancelada
 - Resumen de ingresos por día
 - Funcionalidad de agregar, revisar y eliminar citas antes de confirmar
+- **🆕 Filtros avanzados**:
+  - Filtro por paciente
+  - Filtro por rango de fechas (desde/hasta)
+  - Botón para limpiar filtros
+- **🆕 Edición en grupo**:
+  - Selección múltiple de citas con checkboxes
+  - Botón "Seleccionar Todas / Deseleccionar Todas"
+  - Acciones en grupo: completar, cancelar, eliminar
+  - Diálogo de confirmación para acciones masivas
+  - Auto-reset de selección al cambiar filtros o fecha
 
 ### 4. Biblioteca de Ejercicios
 - Catálogo completo de ejercicios terapéuticos
@@ -146,6 +156,14 @@ Endpoints completos implementados:
 ## Última Actualización
 - Fecha: Octubre 25, 2025
 - Cambios recientes:
+  - **🆕 FILTROS Y EDICIÓN EN GRUPO EN CITAS**: Nueva funcionalidad avanzada para gestión masiva de citas
+    - **Filtros**: Por paciente y rango de fechas con botón para limpiar
+    - **Selección múltiple**: Checkboxes individuales + botón "Seleccionar Todas"
+    - **Acciones en grupo**: Completar, cancelar o eliminar múltiples citas a la vez
+    - **Auto-reset inteligente**: La selección se limpia al cambiar filtros o fecha
+    - **Diálogos de confirmación**: Prevención de errores con confirmación antes de ejecutar acciones masivas
+    - **Manejo mejorado de errores**: El endpoint PATCH ahora maneja fallos de Google Calendar sin afectar las operaciones
+  - **🆕 SIDEBAR AUTO-CIERRE**: El menú lateral se cierra automáticamente al seleccionar una opción
   - **🆕 ACTUALIZACIÓN AUTOMÁTICA DE DASHBOARD**: Los ingresos del dashboard se actualizan instantáneamente al cambiar el estado de pago en la vista de paciente
     - Backend actualizado para calcular revenue solo de citas completadas Y pagadas
     - Mutaciones separadas en frontend para optimización (notas vs. pago)

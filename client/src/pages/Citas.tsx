@@ -103,32 +103,40 @@ export default function Citas() {
     return acc;
   }, {} as Record<string, number>);
 
-  // Filter appointments for selected date
-  let filteredAppointments = appointmentsWithPatients.filter(apt => {
-    const aptDate = new Date(apt.date);
-    return aptDate.toDateString() === selectedDate.toDateString();
-  });
+  // Filter appointments
+  let filteredAppointments = [...appointmentsWithPatients];
+
+  // If date range filters are active, use them; otherwise use selected date
+  const hasDateRangeFilter = filterDateFrom || filterDateTo;
+  
+  if (!hasDateRangeFilter) {
+    // Filter by selected date from calendar
+    filteredAppointments = filteredAppointments.filter(apt => {
+      const aptDate = new Date(apt.date);
+      return aptDate.toDateString() === selectedDate.toDateString();
+    });
+  } else {
+    // Apply date range filters
+    if (filterDateFrom) {
+      filteredAppointments = filteredAppointments.filter(apt => {
+        const aptDate = new Date(apt.date);
+        const fromDate = new Date(filterDateFrom);
+        return aptDate >= fromDate;
+      });
+    }
+
+    if (filterDateTo) {
+      filteredAppointments = filteredAppointments.filter(apt => {
+        const aptDate = new Date(apt.date);
+        const toDate = new Date(filterDateTo);
+        return aptDate <= toDate;
+      });
+    }
+  }
 
   // Apply patient filter
   if (filterPatient !== 'all') {
     filteredAppointments = filteredAppointments.filter(apt => apt.patientId === filterPatient);
-  }
-
-  // Apply date range filter
-  if (filterDateFrom) {
-    filteredAppointments = filteredAppointments.filter(apt => {
-      const aptDate = new Date(apt.date);
-      const fromDate = new Date(filterDateFrom);
-      return aptDate >= fromDate;
-    });
-  }
-
-  if (filterDateTo) {
-    filteredAppointments = filteredAppointments.filter(apt => {
-      const aptDate = new Date(apt.date);
-      const toDate = new Date(filterDateTo);
-      return aptDate <= toDate;
-    });
   }
 
   // Sort by time
@@ -410,7 +418,9 @@ export default function Citas() {
         <div className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Resumen del Día</CardTitle>
+              <CardTitle className="text-lg">
+                {hasDateRangeFilter ? 'Resumen Filtrado' : 'Resumen del Día'}
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
@@ -436,7 +446,9 @@ export default function Citas() {
 
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">Ingresos del Día</CardTitle>
+              <CardTitle className="text-lg">
+                {hasDateRangeFilter ? 'Ingresos Filtrados' : 'Ingresos del Día'}
+              </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold text-primary" data-testid="revenue-amount">
@@ -452,7 +464,9 @@ export default function Citas() {
 
       <div>
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-semibold">Citas del Día</h2>
+          <h2 className="text-2xl font-semibold">
+            {hasDateRangeFilter ? 'Citas Filtradas' : 'Citas del Día'}
+          </h2>
           {todayAppointments.length > 0 && (
             <Button
               variant="outline"
