@@ -184,38 +184,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const appointmentsArray = z.array(insertAppointmentSchema).parse(req.body);
       const appointments = await storage.createMultipleAppointments(appointmentsArray);
       
-      // Sync each appointment to Google Calendar if connected
-      const { syncAppointmentToCalendar } = require('./googleCalendar');
-      
-      for (const appointment of appointments) {
-        const patient = await storage.getPatient(appointment.patientId);
+      // Sync each appointment to Google Calendar if connected (don't fail if sync fails)
+      try {
+        const { syncAppointmentToCalendar } = require('./googleCalendar');
         
-        if (patient) {
-          const eventId = await syncAppointmentToCalendar(storage, {
-            id: appointment.id,
-            patientName: patient.name,
-            date: appointment.date,
-            time: appointment.time,
-            duration: 60, // 60 minutes default duration
-            status: appointment.status,
-            googleCalendarEventId: appointment.googleCalendarEventId,
-          });
+        for (const appointment of appointments) {
+          const patient = await storage.getPatient(appointment.patientId);
           
-          // Update appointment with Google Calendar event ID
-          if (eventId && !appointment.googleCalendarEventId) {
-            await storage.updateAppointment(appointment.id, {
-              googleCalendarEventId: eventId,
+          if (patient) {
+            const eventId = await syncAppointmentToCalendar(storage, {
+              id: appointment.id,
+              patientName: patient.name,
+              date: appointment.date,
+              time: appointment.time,
+              duration: 60, // 60 minutes default duration
+              status: appointment.status,
+              googleCalendarEventId: appointment.googleCalendarEventId,
             });
+            
+            // Update appointment with Google Calendar event ID
+            if (eventId && !appointment.googleCalendarEventId) {
+              await storage.updateAppointment(appointment.id, {
+                googleCalendarEventId: eventId,
+              });
+            }
           }
         }
+      } catch (syncError) {
+        console.error('Google Calendar bulk sync failed:', syncError);
+        // Continue anyway - appointments were created successfully
       }
       
       res.status(201).json(appointments);
     } catch (error) {
       if (error instanceof z.ZodError) {
+        console.error('Validation error:', error.errors);
         return res.status(400).json({ error: "Invalid appointments data", details: error.errors });
       }
-      res.status(500).json({ error: "Failed to create appointments" });
+      console.error('Failed to create appointments:', error);
+      res.status(500).json({ error: "Failed to create appointments", message: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 

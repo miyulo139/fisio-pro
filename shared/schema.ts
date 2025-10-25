@@ -55,6 +55,11 @@ export const appointments = pgTable("appointments", {
 export const insertAppointmentSchema = createInsertSchema(appointments).omit({
   id: true,
   createdAt: true,
+}).extend({
+  price: z.string().or(z.number().transform(n => n.toString())),
+  isPaid: z.number().optional(),
+  treatmentNotes: z.string().optional().nullable(),
+  googleCalendarEventId: z.string().optional().nullable(),
 });
 
 export type InsertAppointment = z.infer<typeof insertAppointmentSchema>;
