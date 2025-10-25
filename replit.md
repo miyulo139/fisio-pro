@@ -33,7 +33,23 @@ FisioPro es una aplicación web completa de gestión (CRM) diseñada específica
 ### 3. Gestión de Citas
 - Calendario visual mensual con indicadores de ocupación
 - **Agendamiento de citas individuales y múltiples**
-- **Sistema de agendamiento múltiple**: permite agendar varias citas para un paciente de una sola vez
+- **🆕 Sistema de agendamiento múltiple con Wizard de 4 pasos**:
+  - **Paso 1 - Paciente**: Selección de paciente y precio por sesión
+  - **Paso 2 - Fechas**: Calendario visual interactivo con react-day-picker
+    - Selección múltiple de fechas
+    - Indicadores de disponibilidad por día (azul = ocupado, rojo = 10+ citas)
+    - Badges con conteo de citas existentes por fecha
+  - **Paso 3 - Horarios**: Asignación de hora para cada fecha seleccionada
+    - Horarios disponibles: 8:00 - 18:30 en intervalos de 30 min
+    - Indicador de "X horarios disponibles" por fecha
+    - Horarios ocupados marcados como deshabilitados
+  - **Paso 4 - Revisión**: Confirmación final con resumen completo
+    - Listado de todas las citas a crear
+    - Detección y alerta de conflictos en tiempo real
+    - Total a pagar calculado automáticamente
+  - **🎯 Footer fijo con botones de navegación**: Siempre visibles, fuera del scroll
+    - Navegación contextual según el paso actual
+    - Validación antes de permitir avance
 - **🆕 Integración con Google Calendar**: Sincronización automática de citas
   - Conexión OAuth 2.0 segura
   - Creación automática de eventos al agendar citas
@@ -43,7 +59,6 @@ FisioPro es una aplicación web completa de gestión (CRM) diseñada específica
 - Vista diaria con horarios
 - Estados: agendada, completada, cancelada
 - Resumen de ingresos por día
-- Funcionalidad de agregar, revisar y eliminar citas antes de confirmar
 - **🆕 Filtros avanzados**:
   - Filtro por paciente
   - Filtro por rango de fechas (desde/hasta)
@@ -156,6 +171,15 @@ Endpoints completos implementados:
 ## Última Actualización
 - Fecha: Octubre 25, 2025
 - Cambios recientes:
+  - **🎯 WIZARD MEJORADO DE AGENDAMIENTO MÚLTIPLE**: Refactorización completa del flujo de 4 pasos
+    - **Footer fijo con navegación contextual**: Botones siempre visibles fuera del área de scroll
+    - **Estructura robusta de diálogo**: DialogHeader (fijo) → Contenido scrollable → Footer fijo
+    - **Función `renderFooterButtons()`**: Renderiza botones apropiados según el paso actual
+    - **Validación por paso**: Botones habilitados/deshabilitados según validación
+    - **Calendario visual con react-day-picker**: Selección múltiple de fechas con indicadores de disponibilidad
+    - **Badges informativos**: Conteo de citas existentes y horarios disponibles por fecha
+    - **Detección de conflictos**: Alertas en tiempo real para horarios ya ocupados
+    - **UX mejorada**: Flujo guiado paso a paso con navegación clara (Atrás/Continuar/Confirmar)
   - **✅ FIX: AGREGAR PACIENTES DESDE DASHBOARD**: Reparada funcionalidad para crear pacientes desde el Dashboard
     - Implementada mutación TanStack Query para POST /api/patients
     - Invalidación de cache automática (['/api/patients'] y ['/api/stats/dashboard'])
