@@ -6,7 +6,9 @@ import PatientFeedbackChart from '@/components/PatientFeedbackChart';
 import AppointmentCard from '@/components/AppointmentCard';
 import AddPatientDialog from '@/components/AddPatientDialog';
 import AddAppointmentDialog from '@/components/AddAppointmentDialog';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import { useToast } from '@/hooks/use-toast';
 import type { Appointment } from '@shared/schema';
 
 interface DashboardStats {
@@ -18,6 +20,8 @@ interface DashboardStats {
 }
 
 export default function Dashboard() {
+  const { toast } = useToast();
+
   const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
     queryKey: ['/api/stats/dashboard'],
   });
@@ -25,6 +29,32 @@ export default function Dashboard() {
   const { data: appointments = [], isLoading: appointmentsLoading } = useQuery<Appointment[]>({
     queryKey: ['/api/appointments'],
   });
+
+  // Mutation to add a new patient
+  const addPatientMutation = useMutation({
+    mutationFn: async (patient: { name: string; phone: string; email: string }) => {
+      return await apiRequest('POST', '/api/patients', patient);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patients'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard'] });
+      toast({
+        title: "Paciente agregado",
+        description: "El paciente ha sido agregado exitosamente.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo agregar el paciente. Por favor intenta de nuevo.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleAddPatient = (patient: { name: string; phone: string; email: string }) => {
+    addPatientMutation.mutate(patient);
+  };
 
   // Calculate revenue data for the chart (last 10 days with data)
   const revenueData = appointments
@@ -95,11 +125,9 @@ export default function Dashboard() {
           <p className="text-muted-foreground mt-2 text-lg">Resumen de tu práctica de fisioterapia</p>
         </div>
         <div className="flex gap-3">
-          <AddAppointmentDialog 
-            onAddAppointment={(appointment) => console.log('Nueva cita:', appointment)}
-          />
+          <AddAppointmentDialog />
           <AddPatientDialog 
-            onAddPatient={(patient) => console.log('Nuevo paciente:', patient)}
+            onAddPatient={handleAddPatient}
           />
         </div>
       </div>
