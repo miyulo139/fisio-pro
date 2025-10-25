@@ -6,7 +6,8 @@ FisioPro es una aplicación web completa de gestión (CRM) diseñada específica
 ## Características Principales
 
 ### 1. Dashboard
-- Estadísticas clave: pacientes totales, ingresos, sesiones, promedio por día
+- Estadísticas clave: pacientes totales, **ingresos (solo citas pagadas)**, sesiones, promedio por día
+- **🆕 Actualización automática**: Los ingresos se actualizan instantáneamente cuando se cambia el estado de pago en la vista de detalle del paciente
 - Gráfico de ingresos mensuales
 - Gráfico de ocupación semanal
 - **Gráfico de encuestas y feedback de pacientes** con puntuación por categoría:
@@ -125,7 +126,9 @@ Endpoints completos implementados:
 
 ### Frontend-Backend Integration
 - TanStack Query para fetching de datos con cache automático
-- Mutaciones con invalidación de cache apropiada
+- **🆕 Mutaciones optimizadas en PatientDetail**: 
+  - `updateNotesMutation` - Solo invalida historial del paciente (no afecta dashboard)
+  - `updatePaymentMutation` - Invalida historial del paciente Y dashboard (actualización automática de ingresos)
 - Validación con Zod en backend y frontend
 - Manejo de estados de carga y errores
 
@@ -143,6 +146,11 @@ Endpoints completos implementados:
 ## Última Actualización
 - Fecha: Octubre 25, 2025
 - Cambios recientes:
+  - **🆕 ACTUALIZACIÓN AUTOMÁTICA DE DASHBOARD**: Los ingresos del dashboard se actualizan instantáneamente al cambiar el estado de pago en la vista de paciente
+    - Backend actualizado para calcular revenue solo de citas completadas Y pagadas
+    - Mutaciones separadas en frontend para optimización (notas vs. pago)
+    - Invalidación inteligente de cache: solo el toggle de pago afecta al dashboard
+    - Test e2e exitoso confirmando actualización automática (+$150 al marcar como pagada)
   - **🆕 VISTA DE DETALLE DE PACIENTE**: Nueva página con información completa
     - Navegación desde la lista de pacientes (click en nombre)
     - Historial completo de atenciones ordenado por fecha
