@@ -63,7 +63,8 @@ FisioPro es una aplicación web completa de gestión (CRM) diseñada específica
 - **Estado**: TanStack Query
 - **Gráficos**: Recharts
 - **Formularios**: React Hook Form + Zod
-- **Base de datos**: PostgreSQL (disponible pero usando almacenamiento en memoria)
+- **Base de datos**: PostgreSQL con Drizzle ORM
+- **API**: RESTful API con Express (todas las endpoints en /api/*)
 
 ## Pricing
 - Precio fijo por sesión: **$150**
@@ -82,12 +83,42 @@ La aplicación incluye datos de ejemplo para demostración:
 4. `/ejercicios` - Biblioteca de ejercicios
 5. `/portal-paciente` - Portal para pacientes
 
+## Arquitectura Backend
+
+### Base de Datos (PostgreSQL + Drizzle ORM)
+Esquema completo con 5 tablas principales:
+- **patients**: Información de pacientes (id, name, email, phone)
+- **appointments**: Citas médicas (id, patientId, date, time, duration, status, price)
+- **exercises**: Catálogo de ejercicios (id, name, category, duration, difficulty, imageUrl)
+- **patient_exercises**: Relación muchos-a-muchos entre pacientes y ejercicios (assignedAt, completed)
+- **patient_feedback**: Encuestas de satisfacción (patientId, appointmentId, attention, facilities, results, punctuality, communication, comments)
+
+### API REST (Express)
+Endpoints completos implementados:
+- **GET/POST /api/patients** - CRUD de pacientes
+- **GET/POST /api/appointments** - Gestión de citas (individuales y múltiples)
+- **GET /api/exercises** - Catálogo de ejercicios
+- **POST /api/patient-exercises** - Asignación de ejercicios
+- **POST /api/patient-feedback** - Registro de feedback
+- **GET /api/stats/dashboard** - Estadísticas agregadas para dashboard
+- **GET /api/feedback/stats** - Estadísticas de encuestas
+
+### Frontend-Backend Integration
+- TanStack Query para fetching de datos con cache automático
+- Mutaciones con invalidación de cache apropiada
+- Validación con Zod en backend y frontend
+- Manejo de estados de carga y errores
+
 ## Última Actualización
 - Fecha: Octubre 25, 2025
 - Cambios recientes:
+  - **Integración completa con PostgreSQL**: Todos los datos ahora persisten en la base de datos
+  - **API REST completa**: Implementados todos los endpoints con validación Zod
+  - **Seed de datos**: Base de datos poblada con datos realistas de demostración
+  - **Frontend conectado**: Dashboard, Pacientes y Ejercicios usando API real
   - Renombrado de "FisioCRM" a "FisioPro"
   - Implementación de diseño estilo Monday.com
   - Agregado gráfico de encuestas de satisfacción de pacientes
   - Integración de 6 imágenes personalizadas de ejercicios
-  - **Nuevo sistema de agendamiento múltiple de citas**: permite agendar múltiples citas para un paciente de una sola vez
+  - Sistema de agendamiento múltiple de citas
   - Interfaz mejorada con resumen de citas y precios totales
