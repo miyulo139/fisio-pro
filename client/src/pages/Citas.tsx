@@ -77,20 +77,46 @@ export default function Citas() {
 
   const scheduledCount = todayAppointments.filter(apt => apt.status === 'scheduled').length;
   const completedCount = todayAppointments.filter(apt => apt.status === 'completed').length;
+  const dayRevenue = todayAppointments
+    .filter(apt => apt.status === 'completed')
+    .reduce((sum, apt) => {
+      const price = typeof apt.price === 'string' ? parseFloat(apt.price) : apt.price;
+      return sum + price;
+    }, 0);
 
   const handleComplete = (id: string) => {
-    updateAppointmentMutation.mutate({ id, status: 'completed' });
-    toast({
-      title: "Cita completada",
-      description: "La cita ha sido marcada como completada",
+    updateAppointmentMutation.mutate({ id, status: 'completed' }, {
+      onSuccess: () => {
+        toast({
+          title: "Cita completada",
+          description: "La cita ha sido marcada como completada",
+        });
+      },
+      onError: () => {
+        toast({
+          title: "Error",
+          description: "No se pudo completar la cita",
+          variant: "destructive",
+        });
+      },
     });
   };
 
   const handleCancel = (id: string) => {
-    updateAppointmentMutation.mutate({ id, status: 'cancelled' });
-    toast({
-      title: "Cita cancelada",
-      description: "La cita ha sido cancelada",
+    updateAppointmentMutation.mutate({ id, status: 'cancelled' }, {
+      onSuccess: () => {
+        toast({
+          title: "Cita cancelada",
+          description: "La cita ha sido cancelada",
+        });
+      },
+      onError: () => {
+        toast({
+          title: "Error",
+          description: "No se pudo cancelar la cita",
+          variant: "destructive",
+        });
+      },
     });
   };
 
@@ -166,7 +192,7 @@ export default function Citas() {
             </CardHeader>
             <CardContent>
               <div className="text-3xl font-bold text-primary" data-testid="revenue-amount">
-                ${(completedCount * 150).toFixed(0)}
+                ${dayRevenue.toFixed(2)}
               </div>
               <p className="text-sm text-muted-foreground mt-1">
                 De {completedCount} sesiones completadas

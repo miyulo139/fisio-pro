@@ -74,11 +74,20 @@ export default function PortalPaciente() {
     updateCompletionMutation.mutate({
       id: patientExercise.id,
       completed: newCompleted,
-    });
-    
-    toast({
-      title: newCompleted > 0 ? "¡Ejercicio completado!" : "Ejercicio desmarcado",
-      description: newCompleted > 0 ? "Buen trabajo, continúa así" : "Ejercicio marcado como pendiente",
+    }, {
+      onSuccess: () => {
+        toast({
+          title: newCompleted > 0 ? "¡Ejercicio completado!" : "Ejercicio desmarcado",
+          description: newCompleted > 0 ? "Buen trabajo, continúa así" : "Ejercicio marcado como pendiente",
+        });
+      },
+      onError: () => {
+        toast({
+          title: "Error",
+          description: "No se pudo actualizar el ejercicio",
+          variant: "destructive",
+        });
+      },
     });
   };
 
