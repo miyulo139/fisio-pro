@@ -1,0 +1,362 @@
+import { useParams, Link } from 'wouter';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { ArrowLeft, Calendar, CheckCircle2, XCircle, Clock, DollarSign } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import type { Appointment, Patient, PatientExercise, Exercise } from '@shared/schema';
+
+interface PatientHistory {
+  patient: Patient;
+  appointments: Appointment[];
+  exercises: (PatientExercise & { exercise: Exercise })[];
+}
+
+export default function PatientDetail() {
+  const { id } = useParams();
+  const { toast } = useToast();
+  const [editingNotes, setEditingNotes] = useState<string | null>(null);
+  const [notesText, setNotesText] = useState('');
+
+  const { data: history, isLoading } = useQuery<PatientHistory>({
+    queryKey: ['/api/patients', id, 'history'],
+    queryFn: async () => {
+      const response = await fetch(`/api/patients/${id}/history`);
+      if (!response.ok) throw new Error('Failed to fetch patient history');
+      return response.json();
+    },
+  });
+
+  const updateTreatmentMutation = useMutation({
+    mutationFn: async ({ 
+      appointmentId, 
+      treatmentNotes, 
+      isPaid 
+    }: { 
+      appointmentId: string; 
+      treatmentNotes?: string; 
+      isPaid?: number 
+    }) => {
+      return await apiRequest('PATCH', `/api/appointments/${appointmentId}/treatment`, {
+        treatmentNotes,
+        isPaid,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patients', id, 'history'] });
+      setEditingNotes(null);
+      toast({
+        title: "Actualizado",
+        description: "La información de la cita se actualizó correctamente",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar la información",
+        variant: "destructive",
+      });
+    },
+  });
+
+  if (isLoading) {
+    return (
+      <div className="p-8">
+        <div className="animate-pulse space-y-8">
+          <div className="h-12 bg-muted rounded w-1/3"></div>
+          <div className="h-96 bg-muted rounded"></div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!history) {
+    return (
+      <div className="p-8">
+        <div className="text-center py-16">
+          <p className="text-muted-foreground text-lg">Paciente no encontrado</p>
+          <Link href="/pacientes">
+            <Button variant="outline" className="mt-4" data-testid="button-back-to-patients">
+              Volver a Pacientes
+            </Button>
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const { patient, appointments } = history;
+  
+  const now = new Date();
+  const today = now.toISOString().split('T')[0];
+  
+  const upcomingAppointments = appointments
+    .filter(apt => apt.date >= today && apt.status === 'scheduled')
+    .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+  
+  const pastAppointments = appointments
+    .filter(apt => apt.date < today || apt.status !== 'scheduled')
+    .sort((a, b) => b.date.localeCompare(a.date) || b.time.localeCompare(a.time));
+
+  const getInitials = (name: string) => {
+    return name
+      .split(' ')
+      .map(n => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2);
+  };
+
+  const formatDate = (dateStr: string) => {
+    const date = new Date(dateStr + 'T00:00:00');
+    return date.toLocaleDateString('es-MX', { 
+      year: 'numeric', 
+      month: 'long', 
+      day: 'numeric' 
+    });
+  };
+
+  const getStatusBadge = (status: string) => {
+    const statusConfig: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
+      scheduled: { label: 'Agendada', variant: 'default' },
+      completed: { label: 'Completada', variant: 'secondary' },
+      cancelled: { label: 'Cancelada', variant: 'destructive' },
+    };
+    
+    const config = statusConfig[status] || statusConfig.scheduled;
+    return <Badge variant={config.variant}>{config.label}</Badge>;
+  };
+
+  const handleSaveNotes = (appointmentId: string) => {
+    updateTreatmentMutation.mutate({
+      appointmentId,
+      treatmentNotes: notesText,
+    });
+  };
+
+  const handleTogglePaid = (appointmentId: string, currentPaid: number) => {
+    updateTreatmentMutation.mutate({
+      appointmentId,
+      isPaid: currentPaid === 1 ? 0 : 1,
+    });
+  };
+
+  return (
+    <div className="p-8 space-y-8">
+      <div className="flex flex-wrap items-center gap-4">
+        <Link href="/pacientes">
+          <Button variant="ghost" size="icon" data-testid="button-back">
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+        </Link>
+        <div className="flex items-center gap-4 flex-1">
+          <Avatar className="h-16 w-16">
+            <AvatarFallback className="bg-primary/10 text-primary font-bold text-xl">
+              {getInitials(patient.name)}
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <h1 className="text-4xl font-bold text-foreground" data-testid="patient-name">{patient.name}</h1>
+            <div className="flex flex-wrap gap-4 mt-2 text-muted-foreground">
+              <span data-testid="patient-phone">{patient.phone}</span>
+              <span>•</span>
+              <span data-testid="patient-email">{patient.email}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Calendar className="h-5 w-5" />
+              Próximas Citas ({upcomingAppointments.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {upcomingAppointments.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8">No hay citas próximas agendadas</p>
+            ) : (
+              upcomingAppointments.map((apt) => (
+                <div 
+                  key={apt.id} 
+                  className="border rounded-lg p-4 space-y-3"
+                  data-testid={`upcoming-appointment-${apt.id}`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-muted-foreground" />
+                      <span className="font-semibold">{formatDate(apt.date)}</span>
+                      <span className="text-muted-foreground">• {apt.time}</span>
+                    </div>
+                    {getStatusBadge(apt.status)}
+                  </div>
+                  <div className="flex items-center gap-2 text-sm">
+                    <DollarSign className="h-4 w-4 text-muted-foreground" />
+                    <span className="font-medium">${apt.price}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Resumen</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">Total de Citas</p>
+                <p className="text-2xl font-bold" data-testid="total-appointments">{appointments.length}</p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">Completadas</p>
+                <p className="text-2xl font-bold text-green-600" data-testid="completed-appointments">
+                  {appointments.filter(a => a.status === 'completed').length}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">Ingresos Totales</p>
+                <p className="text-2xl font-bold" data-testid="total-revenue">
+                  ${appointments
+                    .filter(a => a.isPaid === 1)
+                    .reduce((sum, a) => sum + parseFloat(a.price), 0)
+                    .toFixed(2)}
+                </p>
+              </div>
+              <div className="space-y-1">
+                <p className="text-sm text-muted-foreground">Pendiente de Pago</p>
+                <p className="text-2xl font-bold text-orange-600" data-testid="pending-payment">
+                  ${appointments
+                    .filter(a => a.isPaid === 0 && a.status === 'completed')
+                    .reduce((sum, a) => sum + parseFloat(a.price), 0)
+                    .toFixed(2)}
+                </p>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <CheckCircle2 className="h-5 w-5" />
+            Historial de Atenciones ({pastAppointments.length})
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {pastAppointments.length === 0 ? (
+            <p className="text-muted-foreground text-center py-8">No hay atenciones previas registradas</p>
+          ) : (
+            pastAppointments.map((apt) => (
+              <div 
+                key={apt.id} 
+                className="border rounded-lg p-4 space-y-3"
+                data-testid={`past-appointment-${apt.id}`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold">{formatDate(apt.date)}</span>
+                    <span className="text-muted-foreground">• {apt.time}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {getStatusBadge(apt.status)}
+                    {apt.status === 'completed' && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className={apt.isPaid === 1 ? "text-green-600" : "text-orange-600"}
+                        onClick={() => handleTogglePaid(apt.id, apt.isPaid)}
+                        data-testid={`button-toggle-paid-${apt.id}`}
+                      >
+                        {apt.isPaid === 1 ? (
+                          <>
+                            <CheckCircle2 className="h-4 w-4 mr-1" />
+                            Pagada
+                          </>
+                        ) : (
+                          <>
+                            <XCircle className="h-4 w-4 mr-1" />
+                            No Pagada
+                          </>
+                        )}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 text-sm">
+                  <DollarSign className="h-4 w-4 text-muted-foreground" />
+                  <span className="font-medium">${apt.price}</span>
+                </div>
+
+                {editingNotes === apt.id ? (
+                  <div className="space-y-2">
+                    <Textarea
+                      value={notesText}
+                      onChange={(e) => setNotesText(e.target.value)}
+                      placeholder="Escribir notas del tratamiento..."
+                      className="min-h-[100px]"
+                      data-testid={`textarea-notes-${apt.id}`}
+                    />
+                    <div className="flex gap-2">
+                      <Button
+                        size="sm"
+                        onClick={() => handleSaveNotes(apt.id)}
+                        data-testid={`button-save-notes-${apt.id}`}
+                      >
+                        Guardar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setEditingNotes(null)}
+                        data-testid={`button-cancel-notes-${apt.id}`}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {apt.treatmentNotes ? (
+                      <div className="bg-muted/50 rounded-md p-3">
+                        <p className="text-sm font-medium mb-1">Notas del Tratamiento:</p>
+                        <p className="text-sm text-muted-foreground whitespace-pre-wrap" data-testid={`notes-content-${apt.id}`}>
+                          {apt.treatmentNotes}
+                        </p>
+                      </div>
+                    ) : (
+                      <p className="text-sm text-muted-foreground italic">Sin notas de tratamiento</p>
+                    )}
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setEditingNotes(apt.id);
+                        setNotesText(apt.treatmentNotes || '');
+                      }}
+                      data-testid={`button-edit-notes-${apt.id}`}
+                    >
+                      {apt.treatmentNotes ? 'Editar Notas' : 'Agregar Notas'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            ))
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -1,6 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Link } from "wouter";
 
 interface Patient {
   id: string;
@@ -42,16 +43,18 @@ export default function PatientsTable({ patients, onViewDetails }: PatientsTable
           {patients.map((patient) => (
             <TableRow key={patient.id} className="hover-elevate">
               <TableCell>
-                <div className="flex items-center gap-3">
-                  <Avatar className="h-9 w-9">
-                    <AvatarFallback className="bg-primary/10 text-primary font-semibold text-sm">
-                      {getInitials(patient.name)}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="font-medium" data-testid={`patient-name-${patient.id}`}>
-                    {patient.name}
-                  </span>
-                </div>
+                <Link href={`/pacientes/${patient.id}`}>
+                  <div className="flex items-center gap-3 cursor-pointer hover-elevate rounded-md p-2 -m-2">
+                    <Avatar className="h-9 w-9">
+                      <AvatarFallback className="bg-primary/10 text-primary font-semibold text-sm">
+                        {getInitials(patient.name)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="font-medium text-primary" data-testid={`patient-name-${patient.id}`}>
+                      {patient.name}
+                    </span>
+                  </div>
+                </Link>
               </TableCell>
               <TableCell>
                 <div className="space-y-1">

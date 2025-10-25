@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import ThemeToggle from "@/components/ThemeToggle";
 import Dashboard from "@/pages/Dashboard";
 import Pacientes from "@/pages/Pacientes";
+import PatientDetail from "@/pages/PatientDetail";
 import Citas from "@/pages/Citas";
 import Ejercicios from "@/pages/Ejercicios";
 import Estadisticas from "@/pages/Estadisticas";
@@ -19,6 +20,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Dashboard} />
       <Route path="/pacientes" component={Pacientes} />
+      <Route path="/pacientes/:id" component={PatientDetail} />
       <Route path="/citas" component={Citas} />
       <Route path="/ejercicios" component={Ejercicios} />
       <Route path="/estadisticas" component={Estadisticas} />

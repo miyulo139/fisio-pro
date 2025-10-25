@@ -80,6 +80,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get patient history (appointments and exercises)
+  app.get("/api/patients/:id/history", async (req, res) => {
+    try {
+      const patient = await storage.getPatient(req.params.id);
+      if (!patient) {
+        return res.status(404).json({ error: "Patient not found" });
+      }
+
+      const appointments = await storage.getAppointmentsByPatient(req.params.id);
+      const exercises = await storage.getPatientExercises(req.params.id);
+
+      res.json({
+        patient,
+        appointments,
+        exercises,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch patient history" });
+    }
+  });
+
   // ============ APPOINTMENT ROUTES ============
   
   // Get all appointments
@@ -252,6 +273,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete appointment" });
+    }
+  });
+
+  // Update appointment treatment notes and payment status
+  app.patch("/api/appointments/:id/treatment", async (req, res) => {
+    try {
+      const { treatmentNotes, isPaid } = req.body;
+      const updateData: { treatmentNotes?: string; isPaid?: number } = {};
+      
+      if (treatmentNotes !== undefined) updateData.treatmentNotes = treatmentNotes;
+      if (isPaid !== undefined) updateData.isPaid = isPaid;
+      
+      const appointment = await storage.updateAppointment(req.params.id, updateData);
+      if (!appointment) {
+        return res.status(404).json({ error: "Appointment not found" });
+      }
+      
+      res.json(appointment);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update appointment treatment" });
     }
   });
 
