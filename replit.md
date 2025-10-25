@@ -27,6 +27,12 @@ FisioPro es una aplicación web completa de gestión (CRM) diseñada específica
 - Calendario visual mensual con indicadores de ocupación
 - **Agendamiento de citas individuales y múltiples**
 - **Sistema de agendamiento múltiple**: permite agendar varias citas para un paciente de una sola vez
+- **🆕 Integración con Google Calendar**: Sincronización automática de citas
+  - Conexión OAuth 2.0 segura
+  - Creación automática de eventos al agendar citas
+  - Actualización de eventos al cambiar estado
+  - Eliminación de eventos al cancelar citas
+  - Recordatorios automáticos (30 min y 1 día antes)
 - Vista diaria con horarios
 - Estados: agendada, completada, cancelada
 - Resumen de ingresos por día
@@ -86,12 +92,13 @@ La aplicación incluye datos de ejemplo para demostración:
 ## Arquitectura Backend
 
 ### Base de Datos (PostgreSQL + Drizzle ORM)
-Esquema completo con 5 tablas principales:
+Esquema completo con 6 tablas principales:
 - **patients**: Información de pacientes (id, name, email, phone)
-- **appointments**: Citas médicas (id, patientId, date, time, duration, status, price)
+- **appointments**: Citas médicas (id, patientId, date, time, duration, status, price, googleCalendarEventId)
 - **exercises**: Catálogo de ejercicios (id, name, category, duration, difficulty, imageUrl)
 - **patient_exercises**: Relación muchos-a-muchos entre pacientes y ejercicios (assignedAt, completed)
 - **patient_feedback**: Encuestas de satisfacción (patientId, appointmentId, attention, facilities, results, punctuality, communication, comments)
+- **🆕 google_calendar_settings**: Configuración de OAuth para Google Calendar (accessToken, refreshToken, expiryDate, isActive)
 
 ### API REST (Express)
 Endpoints completos implementados:
@@ -102,6 +109,10 @@ Endpoints completos implementados:
 - **POST /api/patient-feedback** - Registro de feedback
 - **GET /api/stats/dashboard** - Estadísticas agregadas para dashboard
 - **GET /api/feedback/stats** - Estadísticas de encuestas
+- **🆕 GET /api/auth/google/url** - Obtener URL de autorización OAuth
+- **🆕 GET /api/auth/google/callback** - Callback de OAuth de Google
+- **🆕 GET /api/google-calendar/status** - Verificar estado de conexión
+- **🆕 POST /api/google-calendar/disconnect** - Desconectar Google Calendar
 
 ### Frontend-Backend Integration
 - TanStack Query para fetching de datos con cache automático
@@ -122,6 +133,14 @@ Endpoints completos implementados:
 ## Última Actualización
 - Fecha: Octubre 25, 2025
 - Cambios recientes:
+  - **🆕 INTEGRACIÓN CON GOOGLE CALENDAR**: Sincronización automática bidireccional
+    - Servicio OAuth 2.0 completo (`server/googleCalendar.ts`)
+    - Endpoints de autenticación y gestión de tokens
+    - Sincronización automática al crear/actualizar/eliminar citas
+    - UI de conexión/desconexión en página de Citas
+    - Documentación completa en `GOOGLE_CALENDAR_SETUP.md`
+    - Manejo automático de refresh tokens
+    - Recordatorios configurados (30 min y 1 día antes)
   - **✨ INTEGRACIÓN COMPLETA**: Todas las páginas ahora usan datos persistentes de PostgreSQL
   - **Citas**: Creación individual/múltiple, actualización de estado, cálculo dinámico de ingresos
   - **Portal Paciente**: Selector de paciente, carga de ejercicios asignados, tracking de completitud
@@ -132,3 +151,27 @@ Endpoints completos implementados:
   - Diseño estilo Monday.com con sidebar azul vibrante
   - Gráficos de feedback de pacientes y estadísticas
   - 6 imágenes personalizadas de ejercicios integradas
+
+## Configuración de Google Calendar
+
+Para habilitar la sincronización con Google Calendar, sigue estos pasos:
+
+1. **Configurar Google Cloud Console**
+   - Crear proyecto en Google Cloud Console
+   - Habilitar Google Calendar API
+   - Configurar pantalla de consentimiento OAuth
+   - Crear credenciales OAuth 2.0
+
+2. **Agregar Variables de Entorno**
+   ```
+   GOOGLE_CLIENT_ID=tu_client_id.apps.googleusercontent.com
+   GOOGLE_CLIENT_SECRET=tu_client_secret
+   GOOGLE_REDIRECT_URI=https://tu-dominio.repl.co/api/auth/google/callback
+   ```
+
+3. **Conectar desde la Aplicación**
+   - Ir a la página de Citas
+   - Hacer clic en "Conectar Google Calendar"
+   - Autorizar el acceso
+
+Para más detalles, consulta el archivo `GOOGLE_CALENDAR_SETUP.md`.
