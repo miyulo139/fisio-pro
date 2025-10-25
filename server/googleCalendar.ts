@@ -152,3 +152,124 @@ export async function listUpcomingEvents(
 
   return response.data.items || [];
 }
+
+// ============ HELPER FUNCTIONS WITH STORAGE INTEGRATION ============
+
+/**
+ * Get authenticated OAuth2 client from stored credentials
+ */
+export async function getAuthenticatedClient(storage: any): Promise<OAuth2Client | null> {
+  const settings = await storage.getGoogleCalendarSettings();
+  
+  if (!settings || settings.isActive !== 1) {
+    return null;
+  }
+
+  const oauth2Client = getOAuth2Client();
+  
+  oauth2Client.setCredentials({
+    access_token: settings.accessToken,
+    refresh_token: settings.refreshToken,
+    expiry_date: settings.expiryDate ? new Date(settings.expiryDate).getTime() : undefined,
+    scope: settings.scope || undefined,
+    token_type: settings.tokenType || undefined,
+  });
+
+  // Handle token refresh automatically
+  oauth2Client.on('tokens', async (tokens) => {
+    if (tokens.refresh_token) {
+      // Update stored refresh token
+      await storage.updateGoogleCalendarSettings({
+        accessToken: tokens.access_token!,
+        refreshToken: tokens.refresh_token,
+        expiryDate: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+      });
+    } else if (tokens.access_token) {
+      // Just update access token
+      await storage.updateGoogleCalendarSettings({
+        accessToken: tokens.access_token,
+        expiryDate: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+      });
+    }
+  });
+
+  return oauth2Client;
+}
+
+/**
+ * Sync appointment to Google Calendar (create or update)
+ */
+export async function syncAppointmentToCalendar(
+  storage: any,
+  appointment: {
+    id: string;
+    patientName: string;
+    date: string;
+    time: string;
+    duration: number;
+    status: string;
+    googleCalendarEventId?: string | null;
+  }
+): Promise<string | null> {
+  try {
+    const client = await getAuthenticatedClient(storage);
+    if (!client) {
+      console.log('Google Calendar not connected, skipping sync');
+      return null;
+    }
+
+    // Parse date and time
+    const [hours, minutes] = appointment.time.split(':').map(Number);
+    const startDate = new Date(appointment.date);
+    startDate.setHours(hours, minutes, 0, 0);
+    
+    const endDate = new Date(startDate);
+    endDate.setMinutes(endDate.getMinutes() + appointment.duration);
+
+    const eventData: CalendarEventData = {
+      summary: `Sesión de Fisioterapia - ${appointment.patientName}`,
+      description: `Cita de fisioterapia con ${appointment.patientName}\nEstado: ${appointment.status}`,
+      startDateTime: startDate.toISOString(),
+      endDateTime: endDate.toISOString(),
+      timeZone: 'America/Mexico_City',
+    };
+
+    // If event already exists, update it
+    if (appointment.googleCalendarEventId) {
+      const updatedEvent = await updateCalendarEvent(
+        client,
+        appointment.googleCalendarEventId,
+        eventData
+      );
+      return updatedEvent.id || appointment.googleCalendarEventId;
+    } else {
+      // Create new event
+      const createdEvent = await createCalendarEvent(client, eventData);
+      return createdEvent.id || null;
+    }
+  } catch (error) {
+    console.error('Error syncing appointment to Google Calendar:', error);
+    return null;
+  }
+}
+
+/**
+ * Delete appointment from Google Calendar
+ */
+export async function deleteAppointmentFromCalendar(
+  storage: any,
+  googleCalendarEventId: string
+): Promise<boolean> {
+  try {
+    const client = await getAuthenticatedClient(storage);
+    if (!client) {
+      return false;
+    }
+
+    await deleteCalendarEvent(client, googleCalendarEventId);
+    return true;
+  } catch (error) {
+    console.error('Error deleting appointment from Google Calendar:', error);
+    return false;
+  }
+}

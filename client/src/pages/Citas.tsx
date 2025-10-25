@@ -5,6 +5,7 @@ import AppointmentCard from '@/components/AppointmentCard';
 import CalendarView from '@/components/CalendarView';
 import AddAppointmentDialog from '@/components/AddAppointmentDialog';
 import AddMultipleAppointmentsDialog from '@/components/AddMultipleAppointmentsDialog';
+import GoogleCalendarConnect from '@/components/GoogleCalendarConnect';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import type { Appointment, Patient } from '@shared/schema';
@@ -148,6 +149,8 @@ export default function Citas() {
           <AddMultipleAppointmentsDialog />
         </div>
       </div>
+
+      <GoogleCalendarConnect />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">

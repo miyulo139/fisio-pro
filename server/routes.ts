@@ -124,6 +124,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validatedData = insertAppointmentSchema.parse(req.body);
       const appointment = await storage.createAppointment(validatedData);
+      
+      // Sync to Google Calendar if connected
+      const { syncAppointmentToCalendar } = require('./googleCalendar');
+      const patient = await storage.getPatient(appointment.patientId);
+      
+      if (patient) {
+        const eventId = await syncAppointmentToCalendar(storage, {
+          id: appointment.id,
+          patientName: patient.name,
+          date: appointment.date,
+          time: appointment.time,
+          duration: appointment.duration,
+          status: appointment.status,
+          googleCalendarEventId: appointment.googleCalendarEventId,
+        });
+        
+        // Update appointment with Google Calendar event ID
+        if (eventId && !appointment.googleCalendarEventId) {
+          await storage.updateAppointment(appointment.id, {
+            googleCalendarEventId: eventId,
+          });
+        }
+      }
+      
       res.status(201).json(appointment);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -138,6 +162,33 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const appointmentsArray = z.array(insertAppointmentSchema).parse(req.body);
       const appointments = await storage.createMultipleAppointments(appointmentsArray);
+      
+      // Sync each appointment to Google Calendar if connected
+      const { syncAppointmentToCalendar } = require('./googleCalendar');
+      
+      for (const appointment of appointments) {
+        const patient = await storage.getPatient(appointment.patientId);
+        
+        if (patient) {
+          const eventId = await syncAppointmentToCalendar(storage, {
+            id: appointment.id,
+            patientName: patient.name,
+            date: appointment.date,
+            time: appointment.time,
+            duration: appointment.duration,
+            status: appointment.status,
+            googleCalendarEventId: appointment.googleCalendarEventId,
+          });
+          
+          // Update appointment with Google Calendar event ID
+          if (eventId && !appointment.googleCalendarEventId) {
+            await storage.updateAppointment(appointment.id, {
+              googleCalendarEventId: eventId,
+            });
+          }
+        }
+      }
+      
       res.status(201).json(appointments);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -155,6 +206,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!appointment) {
         return res.status(404).json({ error: "Appointment not found" });
       }
+      
+      // Sync to Google Calendar if connected
+      const { syncAppointmentToCalendar } = require('./googleCalendar');
+      const patient = await storage.getPatient(appointment.patientId);
+      
+      if (patient && appointment.googleCalendarEventId) {
+        await syncAppointmentToCalendar(storage, {
+          id: appointment.id,
+          patientName: patient.name,
+          date: appointment.date,
+          time: appointment.time,
+          duration: appointment.duration,
+          status: appointment.status,
+          googleCalendarEventId: appointment.googleCalendarEventId,
+        });
+      }
+      
       res.json(appointment);
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -167,10 +235,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Delete appointment
   app.delete("/api/appointments/:id", async (req, res) => {
     try {
+      // Get appointment before deletion to access Google Calendar event ID
+      const appointment = await storage.getAppointment(req.params.id);
+      
       const success = await storage.deleteAppointment(req.params.id);
       if (!success) {
         return res.status(404).json({ error: "Appointment not found" });
       }
+      
+      // Delete from Google Calendar if it was synced
+      if (appointment?.googleCalendarEventId) {
+        const { deleteAppointmentFromCalendar } = require('./googleCalendar');
+        await deleteAppointmentFromCalendar(storage, appointment.googleCalendarEventId);
+      }
+      
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete appointment" });
