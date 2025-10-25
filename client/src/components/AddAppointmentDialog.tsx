@@ -1,16 +1,16 @@
 import { useState } from "react";
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarPlus } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import type { Patient, InsertAppointment } from '@shared/schema';
 
-interface AddAppointmentDialogProps {
-  onAddAppointment?: (appointment: { patientId: string; date: string; time: string; price: number }) => void;
-}
-
-export default function AddAppointmentDialog({ onAddAppointment }: AddAppointmentDialogProps) {
+export default function AddAppointmentDialog() {
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     patientId: '',
@@ -18,12 +18,54 @@ export default function AddAppointmentDialog({ onAddAppointment }: AddAppointmen
     time: '',
     price: 150,
   });
+  const { toast } = useToast();
+
+  const { data: patients = [] } = useQuery<Patient[]>({
+    queryKey: ['/api/patients'],
+  });
+
+  const createAppointmentMutation = useMutation({
+    mutationFn: async (data: InsertAppointment) => {
+      return await apiRequest('POST', '/api/appointments', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/appointments'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard'] });
+      toast({
+        title: "Cita agendada",
+        description: "La cita ha sido creada exitosamente",
+      });
+      setFormData({ patientId: '', date: '', time: '', price: 150 });
+      setOpen(false);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo crear la cita",
+        variant: "destructive",
+      });
+    },
+  });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onAddAppointment?.(formData);
-    setFormData({ patientId: '', date: '', time: '', price: 150 });
-    setOpen(false);
+    
+    if (!formData.patientId || !formData.date || !formData.time) {
+      toast({
+        title: "Error",
+        description: "Por favor completa todos los campos",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    createAppointmentMutation.mutate({
+      patientId: formData.patientId,
+      date: formData.date,
+      time: formData.time,
+      price: formData.price.toString(),
+      status: 'scheduled',
+    });
   };
 
   return (
@@ -44,15 +86,16 @@ export default function AddAppointmentDialog({ onAddAppointment }: AddAppointmen
             <Select
               value={formData.patientId}
               onValueChange={(value) => setFormData({ ...formData, patientId: value })}
-              required
             >
               <SelectTrigger data-testid="select-patient">
                 <SelectValue placeholder="Seleccionar paciente" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="1">María González</SelectItem>
-                <SelectItem value="2">Carlos Rodríguez</SelectItem>
-                <SelectItem value="3">Ana Martínez</SelectItem>
+                {patients.map(patient => (
+                  <SelectItem key={patient.id} value={patient.id}>
+                    {patient.name}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           </div>
@@ -93,8 +136,12 @@ export default function AddAppointmentDialog({ onAddAppointment }: AddAppointmen
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit" data-testid="button-submit-appointment">
-              Agendar Cita
+            <Button 
+              type="submit" 
+              data-testid="button-submit-appointment"
+              disabled={createAppointmentMutation.isPending}
+            >
+              {createAppointmentMutation.isPending ? 'Agendando...' : 'Agendar Cita'}
             </Button>
           </div>
         </form>

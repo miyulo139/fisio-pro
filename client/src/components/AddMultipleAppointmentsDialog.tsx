@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { CalendarPlus, Plus, Trash2, Calendar } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
+import type { Patient, InsertAppointment } from '@shared/schema';
 
 interface AppointmentSlot {
   id: string;
@@ -15,11 +18,7 @@ interface AppointmentSlot {
   time: string;
 }
 
-interface AddMultipleAppointmentsDialogProps {
-  onAddAppointments?: (appointments: { patientId: string; date: string; time: string; price: number }[]) => void;
-}
-
-export default function AddMultipleAppointmentsDialog({ onAddAppointments }: AddMultipleAppointmentsDialogProps) {
+export default function AddMultipleAppointmentsDialog() {
   const [open, setOpen] = useState(false);
   const [patientId, setPatientId] = useState('');
   const [price, setPrice] = useState(150);
@@ -28,20 +27,37 @@ export default function AddMultipleAppointmentsDialog({ onAddAppointments }: Add
   const [appointmentSlots, setAppointmentSlots] = useState<AppointmentSlot[]>([]);
   const { toast } = useToast();
 
-  const patients = [
-    { id: '1', name: 'María González' },
-    { id: '2', name: 'Carlos Rodríguez' },
-    { id: '3', name: 'Ana Martínez' },
-    { id: '4', name: 'Juan López' },
-    { id: '5', name: 'Laura Fernández' },
-    { id: '6', name: 'Pedro Sánchez' },
-    { id: '7', name: 'Isabel Torres' },
-    { id: '8', name: 'Miguel Ruiz' },
-    { id: '9', name: 'Carmen Díaz' },
-    { id: '10', name: 'Roberto García' },
-    { id: '11', name: 'Lucía Moreno' },
-    { id: '12', name: 'David Jiménez' },
-  ];
+  const { data: patients = [] } = useQuery<Patient[]>({
+    queryKey: ['/api/patients'],
+  });
+
+  const createMultipleAppointmentsMutation = useMutation({
+    mutationFn: async (appointments: InsertAppointment[]) => {
+      return await apiRequest('POST', '/api/appointments/bulk', appointments);
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ['/api/appointments'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard'] });
+      toast({
+        title: "Citas agendadas",
+        description: `${appointmentSlots.length} citas agendadas exitosamente`,
+      });
+      // Reset form
+      setPatientId('');
+      setPrice(150);
+      setAppointmentSlots([]);
+      setCurrentDate('');
+      setCurrentTime('');
+      setOpen(false);
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudieron crear las citas",
+        variant: "destructive",
+      });
+    },
+  });
 
   const addSlot = () => {
     if (!currentDate || !currentTime) {
@@ -94,27 +110,15 @@ export default function AddMultipleAppointmentsDialog({ onAddAppointments }: Add
       return;
     }
 
-    const appointments = appointmentSlots.map(slot => ({
+    const appointments: InsertAppointment[] = appointmentSlots.map(slot => ({
       patientId,
       date: slot.date,
       time: slot.time,
-      price,
+      price: price.toString(),
+      status: 'scheduled' as const,
     }));
 
-    onAddAppointments?.(appointments);
-
-    toast({
-      title: "Citas agendadas",
-      description: `${appointmentSlots.length} citas agendadas exitosamente`,
-    });
-
-    // Reset form
-    setPatientId('');
-    setPrice(150);
-    setAppointmentSlots([]);
-    setCurrentDate('');
-    setCurrentTime('');
-    setOpen(false);
+    createMultipleAppointmentsMutation.mutate(appointments);
   };
 
   const formatDate = (dateStr: string) => {
@@ -285,8 +289,16 @@ export default function AddMultipleAppointmentsDialog({ onAddAppointments }: Add
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancelar
             </Button>
-            <Button type="submit" size="lg" data-testid="button-submit-multiple-appointments">
-              Confirmar {appointmentSlots.length > 0 && `(${appointmentSlots.length})`}
+            <Button 
+              type="submit" 
+              size="lg" 
+              data-testid="button-submit-multiple-appointments"
+              disabled={createMultipleAppointmentsMutation.isPending}
+            >
+              {createMultipleAppointmentsMutation.isPending 
+                ? 'Confirmando...' 
+                : `Confirmar ${appointmentSlots.length > 0 ? `(${appointmentSlots.length})` : ''}`
+              }
             </Button>
           </div>
         </form>
