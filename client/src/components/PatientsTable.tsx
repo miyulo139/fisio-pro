@@ -7,8 +7,8 @@ interface Patient {
   name: string;
   phone: string;
   email: string;
-  lastVisit: string;
-  totalSessions: number;
+  lastVisit?: string;
+  totalSessions?: number;
 }
 
 interface PatientsTableProps {
@@ -27,15 +27,15 @@ export default function PatientsTable({ patients, onViewDetails }: PatientsTable
   };
 
   return (
-    <div className="border rounded-md">
+    <div className="border rounded-lg overflow-hidden">
       <Table>
         <TableHeader>
-          <TableRow>
-            <TableHead>Paciente</TableHead>
-            <TableHead>Contacto</TableHead>
-            <TableHead>Última Visita</TableHead>
-            <TableHead className="text-center">Sesiones</TableHead>
-            <TableHead className="text-right">Acciones</TableHead>
+          <TableRow className="bg-muted/50">
+            <TableHead className="font-semibold">Paciente</TableHead>
+            <TableHead className="font-semibold">Contacto</TableHead>
+            {patients.some(p => p.lastVisit) && <TableHead className="font-semibold">Última Visita</TableHead>}
+            {patients.some(p => p.totalSessions !== undefined) && <TableHead className="text-center font-semibold">Sesiones</TableHead>}
+            <TableHead className="text-right font-semibold">Acciones</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -61,12 +61,16 @@ export default function PatientsTable({ patients, onViewDetails }: PatientsTable
                   </div>
                 </div>
               </TableCell>
-              <TableCell>
-                <span className="text-sm">{patient.lastVisit}</span>
-              </TableCell>
-              <TableCell className="text-center">
-                <span className="font-semibold">{patient.totalSessions}</span>
-              </TableCell>
+              {patients.some(p => p.lastVisit) && (
+                <TableCell>
+                  <span className="text-sm">{patient.lastVisit || '-'}</span>
+                </TableCell>
+              )}
+              {patients.some(p => p.totalSessions !== undefined) && (
+                <TableCell className="text-center">
+                  <span className="font-semibold">{patient.totalSessions || 0}</span>
+                </TableCell>
+              )}
               <TableCell className="text-right">
                 <Button
                   variant="outline"

@@ -20,29 +20,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Search, Send } from 'lucide-react';
 import { useToast } from "@/hooks/use-toast";
-
-interface Exercise {
-  id: string;
-  name: string;
-  category: string;
-  duration: string;
-  difficulty: 'Fácil' | 'Moderado' | 'Avanzado';
-}
-
-const exercises: Exercise[] = [
-  { id: '1', name: 'Estiramiento de cuello lateral', category: 'Cervical', duration: '5 min', difficulty: 'Fácil' },
-  { id: '2', name: 'Rotación cervical controlada', category: 'Cervical', duration: '8 min', difficulty: 'Moderado' },
-  { id: '3', name: 'Fortalecimiento trapecio superior', category: 'Cervical', duration: '10 min', difficulty: 'Avanzado' },
-  { id: '4', name: 'Estiramiento lumbar en flexión', category: 'Lumbar', duration: '6 min', difficulty: 'Fácil' },
-  { id: '5', name: 'Puente de glúteos', category: 'Lumbar', duration: '8 min', difficulty: 'Moderado' },
-  { id: '6', name: 'Plancha abdominal modificada', category: 'Lumbar', duration: '7 min', difficulty: 'Moderado' },
-  { id: '7', name: 'Elevación de rodilla al pecho', category: 'Rodilla', duration: '5 min', difficulty: 'Fácil' },
-  { id: '8', name: 'Sentadillas isométricas', category: 'Rodilla', duration: '10 min', difficulty: 'Avanzado' },
-  { id: '9', name: 'Flexión plantar con banda', category: 'Tobillo', duration: '6 min', difficulty: 'Moderado' },
-  { id: '10', name: 'Equilibrio en una pierna', category: 'Tobillo', duration: '8 min', difficulty: 'Avanzado' },
-  { id: '11', name: 'Círculos de hombro', category: 'Hombro', duration: '5 min', difficulty: 'Fácil' },
-  { id: '12', name: 'Rotación externa con banda', category: 'Hombro', duration: '9 min', difficulty: 'Moderado' },
-];
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import type { Exercise, Patient } from '@shared/schema';
 
 export default function Ejercicios() {
   const [selectedExercises, setSelectedExercises] = useState<string[]>([]);
@@ -51,12 +31,35 @@ export default function Ejercicios() {
   const [selectedPatient, setSelectedPatient] = useState<string>('');
   const { toast } = useToast();
 
-  const patients = [
-    { id: '1', name: 'Ana Martínez' },
-    { id: '2', name: 'Carlos Rodríguez' },
-    { id: '3', name: 'María González' },
-    { id: '4', name: 'Juan López' },
-  ];
+  const { data: exercises = [], isLoading: exercisesLoading } = useQuery<Exercise[]>({
+    queryKey: ['/api/exercises'],
+  });
+
+  const { data: patients = [] } = useQuery<Patient[]>({
+    queryKey: ['/api/patients'],
+  });
+
+  const assignExercisesMutation = useMutation({
+    mutationFn: async (data: { patientId: string; exerciseIds: string[] }) => {
+      return await apiRequest('POST', '/api/patient-exercises', data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patient-exercises'] });
+      toast({
+        title: "Ejercicios enviados",
+        description: `${selectedExercises.length} ejercicio(s) enviados exitosamente`,
+      });
+      setSelectedExercises([]);
+      setSelectedPatient('');
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudieron enviar los ejercicios",
+        variant: "destructive",
+      });
+    },
+  });
 
   const filteredExercises = exercises.filter(exercise => {
     const matchesSearch = exercise.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -102,14 +105,10 @@ export default function Ejercicios() {
       return;
     }
 
-    const patient = patients.find(p => p.id === selectedPatient);
-    toast({
-      title: "Ejercicios enviados",
-      description: `${selectedExercises.length} ejercicio(s) enviados a ${patient?.name}`,
+    assignExercisesMutation.mutate({
+      patientId: selectedPatient,
+      exerciseIds: selectedExercises,
     });
-
-    setSelectedExercises([]);
-    setSelectedPatient('');
   };
 
   const getDifficultyColor = (difficulty: Exercise['difficulty']) => {
@@ -122,6 +121,17 @@ export default function Ejercicios() {
         return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200';
     }
   };
+
+  if (exercisesLoading) {
+    return (
+      <div className="p-8">
+        <div className="animate-pulse space-y-8">
+          <div className="h-12 bg-muted rounded w-1/3"></div>
+          <div className="h-96 bg-muted rounded"></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 space-y-8">
@@ -179,10 +189,11 @@ export default function Ejercicios() {
           <Button 
             onClick={handleSendExercises}
             size="lg"
+            disabled={assignExercisesMutation.isPending}
             data-testid="button-send-exercises"
           >
             <Send className="h-5 w-5 mr-2" />
-            Enviar Ejercicios
+            {assignExercisesMutation.isPending ? 'Enviando...' : 'Enviar Ejercicios'}
           </Button>
         </div>
       )}

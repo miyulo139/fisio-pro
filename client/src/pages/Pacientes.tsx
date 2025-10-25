@@ -3,24 +3,38 @@ import PatientsTable from '@/components/PatientsTable';
 import AddPatientDialog from '@/components/AddPatientDialog';
 import { Input } from '@/components/ui/input';
 import { Search } from 'lucide-react';
+import { useQuery, useMutation } from '@tanstack/react-query';
+import { queryClient, apiRequest } from '@/lib/queryClient';
+import type { Patient, InsertPatient } from '@shared/schema';
+import { useToast } from '@/hooks/use-toast';
 
 export default function Pacientes() {
   const [searchTerm, setSearchTerm] = useState('');
+  const { toast } = useToast();
 
-  const patients = [
-    { id: '1', name: 'María González', phone: '+34 612 345 678', email: 'maria.gonzalez@email.com', lastVisit: '11 Oct 2025', totalSessions: 12 },
-    { id: '2', name: 'Carlos Rodríguez', phone: '+34 623 456 789', email: 'carlos.rodriguez@email.com', lastVisit: '10 Oct 2025', totalSessions: 8 },
-    { id: '3', name: 'Ana Martínez', phone: '+34 634 567 890', email: 'ana.martinez@email.com', lastVisit: '12 Oct 2025', totalSessions: 15 },
-    { id: '4', name: 'Juan López', phone: '+34 645 678 901', email: 'juan.lopez@email.com', lastVisit: '08 Oct 2025', totalSessions: 6 },
-    { id: '5', name: 'Laura Fernández', phone: '+34 656 789 012', email: 'laura.fernandez@email.com', lastVisit: '11 Oct 2025', totalSessions: 10 },
-    { id: '6', name: 'Pedro Sánchez', phone: '+34 667 890 123', email: 'pedro.sanchez@email.com', lastVisit: '09 Oct 2025', totalSessions: 7 },
-    { id: '7', name: 'Isabel Torres', phone: '+34 678 901 234', email: 'isabel.torres@email.com', lastVisit: '12 Oct 2025', totalSessions: 9 },
-    { id: '8', name: 'Miguel Ruiz', phone: '+34 689 012 345', email: 'miguel.ruiz@email.com', lastVisit: '10 Oct 2025', totalSessions: 11 },
-    { id: '9', name: 'Carmen Díaz', phone: '+34 690 123 456', email: 'carmen.diaz@email.com', lastVisit: '11 Oct 2025', totalSessions: 14 },
-    { id: '10', name: 'Roberto García', phone: '+34 601 234 567', email: 'roberto.garcia@email.com', lastVisit: '09 Oct 2025', totalSessions: 5 },
-    { id: '11', name: 'Lucía Moreno', phone: '+34 612 345 789', email: 'lucia.moreno@email.com', lastVisit: '08 Oct 2025', totalSessions: 13 },
-    { id: '12', name: 'David Jiménez', phone: '+34 623 456 890', email: 'david.jimenez@email.com', lastVisit: '12 Oct 2025', totalSessions: 8 },
-  ];
+  const { data: patients = [], isLoading } = useQuery<Patient[]>({
+    queryKey: ['/api/patients'],
+  });
+
+  const createPatientMutation = useMutation({
+    mutationFn: async (patient: InsertPatient) => {
+      return await apiRequest('POST', '/api/patients', patient);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patients'] });
+      toast({
+        title: "Paciente creado",
+        description: "El paciente ha sido agregado exitosamente",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo crear el paciente",
+        variant: "destructive",
+      });
+    },
+  });
 
   const filteredAndSortedPatients = useMemo(() => {
     const filtered = patients.filter(patient =>
@@ -30,7 +44,19 @@ export default function Pacientes() {
     );
 
     return filtered.sort((a, b) => a.name.localeCompare(b.name, 'es'));
-  }, [searchTerm]);
+  }, [patients, searchTerm]);
+
+  if (isLoading) {
+    return (
+      <div className="p-8">
+        <div className="animate-pulse space-y-8">
+          <div className="h-12 bg-muted rounded w-1/3"></div>
+          <div className="h-12 bg-muted rounded"></div>
+          <div className="h-96 bg-muted rounded"></div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 space-y-8">
@@ -40,7 +66,7 @@ export default function Pacientes() {
           <p className="text-muted-foreground mt-2 text-lg">{filteredAndSortedPatients.length} pacientes registrados</p>
         </div>
         <AddPatientDialog 
-          onAddPatient={(patient) => console.log('Nuevo paciente:', patient)}
+          onAddPatient={(patient) => createPatientMutation.mutate(patient)}
         />
       </div>
 

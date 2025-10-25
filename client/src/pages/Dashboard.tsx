@@ -6,47 +6,86 @@ import PatientFeedbackChart from '@/components/PatientFeedbackChart';
 import AppointmentCard from '@/components/AppointmentCard';
 import AddPatientDialog from '@/components/AddPatientDialog';
 import AddAppointmentDialog from '@/components/AddAppointmentDialog';
+import { useQuery } from '@tanstack/react-query';
+import type { Appointment } from '@shared/schema';
+
+interface DashboardStats {
+  totalPatients: number;
+  totalAppointments: number;
+  completedAppointments: number;
+  totalRevenue: number;
+  feedbackStats: { category: string; score: number; responses: number }[];
+}
 
 export default function Dashboard() {
-  const revenueData = [
-    { date: '1 Oct', revenue: 300 },
-    { date: '2 Oct', revenue: 450 },
-    { date: '3 Oct', revenue: 600 },
-    { date: '4 Oct', revenue: 450 },
-    { date: '5 Oct', revenue: 750 },
-    { date: '8 Oct', revenue: 600 },
-    { date: '9 Oct', revenue: 450 },
-    { date: '10 Oct', revenue: 900 },
-    { date: '11 Oct', revenue: 750 },
-    { date: '12 Oct', revenue: 600 },
-  ];
+  const { data: stats, isLoading: statsLoading } = useQuery<DashboardStats>({
+    queryKey: ['/api/stats/dashboard'],
+  });
 
-  const occupancyData = [
-    { day: 'Lun 7', sessions: 5 },
-    { day: 'Mar 8', sessions: 4 },
-    { day: 'Mié 9', sessions: 3 },
-    { day: 'Jue 10', sessions: 6 },
-    { day: 'Vie 11', sessions: 5 },
-    { day: 'Sáb 12', sessions: 4 },
-    { day: 'Dom 13', sessions: 0 },
-  ];
+  const { data: appointments = [], isLoading: appointmentsLoading } = useQuery<Appointment[]>({
+    queryKey: ['/api/appointments'],
+  });
 
-  const feedbackData = [
-    { category: 'Atención', score: 4.8, responses: 32 },
-    { category: 'Instalaciones', score: 4.5, responses: 30 },
-    { category: 'Resultados', score: 4.7, responses: 35 },
-    { category: 'Puntualidad', score: 4.9, responses: 33 },
-    { category: 'Comunicación', score: 4.6, responses: 31 },
-  ];
+  // Calculate revenue data for the chart (last 10 days with data)
+  const revenueData = appointments
+    .filter(apt => apt.status === 'completed')
+    .reduce((acc, apt) => {
+      const dateStr = new Date(apt.date + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
+      const existing = acc.find(item => item.date === dateStr);
+      if (existing) {
+        existing.revenue += Number(apt.price);
+      } else {
+        acc.push({ date: dateStr, revenue: Number(apt.price) });
+      }
+      return acc;
+    }, [] as { date: string; revenue: number }[])
+    .slice(-10);
 
-  const recentAppointments = [
-    { id: '1', patientName: 'Diego Herrera', date: '11 Oct 2025', time: '09:30', status: 'completed' as const, price: 150 },
-    { id: '2', patientName: 'Laura Fernández', date: '11 Oct 2025', time: '14:00', status: 'completed' as const, price: 150 },
-    { id: '3', patientName: 'Ana Martínez', date: '11 Oct 2025', time: '16:00', status: 'completed' as const, price: 150 },
-    { id: '4', patientName: 'Raúl Medina', date: '12 Oct 2025', time: '09:00', status: 'completed' as const, price: 150 },
-    { id: '5', patientName: 'Gabriela Ortiz', date: '12 Oct 2025', time: '10:30', status: 'completed' as const, price: 150 },
-    { id: '6', patientName: 'Carlos Rodríguez', date: '12 Oct 2025', time: '14:00', status: 'scheduled' as const, price: 150 },
-  ];
+  // Calculate occupancy data (last 7 days)
+  const last7Days = Array.from({ length: 7 }, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() - (6 - i));
+    return date;
+  });
+
+  const occupancyData = last7Days.map(date => {
+    const dateStr = date.toISOString().split('T')[0];
+    const dayName = date.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric' });
+    const sessionsCount = appointments.filter(apt => apt.date === dateStr).length;
+    return { day: dayName, sessions: sessionsCount };
+  });
+
+  // Recent appointments (today and yesterday)
+  const today = new Date().toISOString().split('T')[0];
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  const yesterdayStr = yesterday.toISOString().split('T')[0];
+
+  const recentAppointments = appointments
+    .filter(apt => apt.date === today || apt.date === yesterdayStr)
+    .sort((a, b) => {
+      if (a.date !== b.date) return b.date.localeCompare(a.date);
+      return b.time.localeCompare(a.time);
+    })
+    .slice(0, 6);
+
+  const completedCount = appointments.filter(apt => apt.status === 'completed').length;
+  const avgPerDay = stats?.totalPatients ? (completedCount / 30).toFixed(1) : '0';
+
+  if (statsLoading || appointmentsLoading) {
+    return (
+      <div className="p-8">
+        <div className="animate-pulse space-y-8">
+          <div className="h-12 bg-muted rounded w-1/3"></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {[1, 2, 3, 4].map(i => (
+              <div key={i} className="h-32 bg-muted rounded"></div>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 space-y-8">
@@ -68,25 +107,25 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <StatCard 
           title="Pacientes" 
-          value={38} 
+          value={stats?.totalPatients || 0} 
           icon={Users}
           trend={{ value: "+12% vs mes anterior", isPositive: true }}
         />
         <StatCard 
           title="Ingresos" 
-          value="$5,850" 
+          value={`$${stats?.totalRevenue.toLocaleString() || 0}`} 
           icon={DollarSign}
           trend={{ value: "+8% vs mes anterior", isPositive: true }}
         />
         <StatCard 
           title="Sesiones" 
-          value={39} 
+          value={stats?.completedAppointments || 0} 
           icon={Calendar}
           trend={{ value: "+15% vs mes anterior", isPositive: true }}
         />
         <StatCard 
           title="Promedio/día" 
-          value={3.9} 
+          value={avgPerDay} 
           icon={TrendingUp}
           trend={{ value: "+0.5 vs mes anterior", isPositive: true }}
         />
@@ -97,20 +136,31 @@ export default function Dashboard() {
         <OccupancyChart data={occupancyData} />
       </div>
 
-      <PatientFeedbackChart data={feedbackData} />
+      <PatientFeedbackChart data={stats?.feedbackStats || []} />
 
       <div>
         <h2 className="text-2xl font-semibold mb-6">Citas Recientes (Hoy y Ayer)</h2>
-        <div className="space-y-3">
-          {recentAppointments.map(appointment => (
-            <AppointmentCard 
-              key={appointment.id}
-              {...appointment}
-              onComplete={(id) => console.log('Completar:', id)}
-              onCancel={(id) => console.log('Cancelar:', id)}
-            />
-          ))}
-        </div>
+        {recentAppointments.length > 0 ? (
+          <div className="space-y-3">
+            {recentAppointments.map(appointment => (
+              <AppointmentCard 
+                key={appointment.id}
+                id={appointment.id}
+                patientName="Paciente" // We'll need to join with patient data later
+                date={new Date(appointment.date + 'T00:00:00').toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' })}
+                time={appointment.time}
+                status={appointment.status}
+                price={Number(appointment.price)}
+                onComplete={(id) => console.log('Completar:', id)}
+                onCancel={(id) => console.log('Cancelar:', id)}
+              />
+            ))}
+          </div>
+        ) : (
+          <div className="text-center py-16 border rounded-lg bg-card">
+            <p className="text-muted-foreground text-lg">No hay citas recientes</p>
+          </div>
+        )}
       </div>
     </div>
   );
