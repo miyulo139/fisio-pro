@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import AppointmentCard from '@/components/AppointmentCard';
@@ -46,6 +46,11 @@ export default function Citas() {
   const { data: patients = [] } = useQuery<Patient[]>({
     queryKey: ['/api/patients'],
   });
+
+  // Reset selection when filters or date change
+  useEffect(() => {
+    setSelectedAppointments(new Set());
+  }, [selectedDate, filterPatient, filterDateFrom, filterDateTo]);
 
   const updateAppointmentMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: Appointment['status'] }) => {
