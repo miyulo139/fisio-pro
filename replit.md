@@ -156,6 +156,12 @@ Endpoints completos implementados:
 ## Última Actualización
 - Fecha: Octubre 25, 2025
 - Cambios recientes:
+  - **✅ FIX: AGREGAR PACIENTES DESDE DASHBOARD**: Reparada funcionalidad para crear pacientes desde el Dashboard
+    - Implementada mutación TanStack Query para POST /api/patients
+    - Invalidación de cache automática (['/api/patients'] y ['/api/stats/dashboard'])
+    - Notificaciones toast de éxito/error
+    - Test e2e confirmó que pacientes se guardan correctamente en la base de datos
+    - Los pacientes creados ahora aparecen inmediatamente en todas las vistas
   - **🆕 FILTROS Y EDICIÓN EN GRUPO EN CITAS**: Nueva funcionalidad avanzada para gestión masiva de citas
     - **Filtros**: Por paciente y rango de fechas con botón para limpiar
     - **Selección múltiple**: Checkboxes individuales + botón "Seleccionar Todas"
