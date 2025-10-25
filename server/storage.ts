@@ -12,12 +12,15 @@ import {
   type InsertPatientExercise,
   type PatientFeedback,
   type InsertPatientFeedback,
+  type GoogleCalendarSettings,
+  type InsertGoogleCalendarSettings,
   users,
   patients,
   appointments,
   exercises,
   patientExercises,
   patientFeedback,
+  googleCalendarSettings,
 } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 
@@ -62,6 +65,12 @@ export interface IStorage {
   getFeedbackByPatient(patientId: string): Promise<PatientFeedback[]>;
   createFeedback(feedback: InsertPatientFeedback): Promise<PatientFeedback>;
   getFeedbackStats(): Promise<{ category: string; score: number; responses: number }[]>;
+
+  // Google Calendar Settings methods
+  getGoogleCalendarSettings(): Promise<GoogleCalendarSettings | undefined>;
+  saveGoogleCalendarSettings(settings: InsertGoogleCalendarSettings): Promise<GoogleCalendarSettings>;
+  updateGoogleCalendarSettings(settings: Partial<InsertGoogleCalendarSettings>): Promise<GoogleCalendarSettings | undefined>;
+  disconnectGoogleCalendar(): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -247,6 +256,43 @@ export class DatabaseStorage implements IStorage {
       score: Number(r.score),
       responses: Number(r.responses),
     }));
+  }
+
+  // Google Calendar Settings methods
+  async getGoogleCalendarSettings(): Promise<GoogleCalendarSettings | undefined> {
+    const result = await db.select().from(googleCalendarSettings).where(eq(googleCalendarSettings.isActive, 1)).limit(1);
+    return result[0];
+  }
+
+  async saveGoogleCalendarSettings(settings: InsertGoogleCalendarSettings): Promise<GoogleCalendarSettings> {
+    const result = await db.insert(googleCalendarSettings).values(settings).returning();
+    return result[0];
+  }
+
+  async updateGoogleCalendarSettings(settings: Partial<InsertGoogleCalendarSettings>): Promise<GoogleCalendarSettings | undefined> {
+    // Get the active settings
+    const existing = await this.getGoogleCalendarSettings();
+    if (!existing) return undefined;
+
+    const result = await db
+      .update(googleCalendarSettings)
+      .set({ ...settings, updatedAt: new Date() })
+      .where(eq(googleCalendarSettings.id, existing.id))
+      .returning();
+    
+    return result[0];
+  }
+
+  async disconnectGoogleCalendar(): Promise<boolean> {
+    const existing = await this.getGoogleCalendarSettings();
+    if (!existing) return false;
+
+    await db
+      .update(googleCalendarSettings)
+      .set({ isActive: 0, updatedAt: new Date() })
+      .where(eq(googleCalendarSettings.id, existing.id));
+    
+    return true;
   }
 }
 

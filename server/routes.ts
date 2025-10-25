@@ -381,6 +381,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============ GOOGLE CALENDAR AUTH ROUTES ============
+  
+  // Get Google Calendar authorization URL
+  app.get("/api/auth/google/url", (req, res) => {
+    try {
+      const { getAuthUrl } = require('./googleCalendar');
+      const authUrl = getAuthUrl();
+      res.json({ authUrl });
+    } catch (error) {
+      console.error('Error generating auth URL:', error);
+      res.status(500).json({ error: "Failed to generate authorization URL" });
+    }
+  });
+
+  // Handle OAuth callback from Google
+  app.get("/api/auth/google/callback", async (req, res) => {
+    try {
+      const { code } = req.query;
+      
+      if (!code || typeof code !== 'string') {
+        return res.status(400).json({ error: "Authorization code is required" });
+      }
+
+      const { getTokensFromCode } = require('./googleCalendar');
+      const tokens = await getTokensFromCode(code);
+
+      // Save tokens to database
+      const existingSettings = await storage.getGoogleCalendarSettings();
+      
+      if (existingSettings) {
+        await storage.updateGoogleCalendarSettings({
+          accessToken: tokens.access_token!,
+          refreshToken: tokens.refresh_token || existingSettings.refreshToken,
+          expiryDate: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+          scope: tokens.scope || null,
+          tokenType: tokens.token_type || null,
+          isActive: 1,
+        });
+      } else {
+        await storage.saveGoogleCalendarSettings({
+          accessToken: tokens.access_token!,
+          refreshToken: tokens.refresh_token!,
+          expiryDate: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
+          scope: tokens.scope || null,
+          tokenType: tokens.token_type || null,
+          isActive: 1,
+        });
+      }
+
+      // Redirect to success page in frontend
+      res.redirect('/?google_calendar=connected');
+    } catch (error) {
+      console.error('Error handling OAuth callback:', error);
+      res.redirect('/?google_calendar=error');
+    }
+  });
+
+  // Check if Google Calendar is connected
+  app.get("/api/google-calendar/status", async (req, res) => {
+    try {
+      const settings = await storage.getGoogleCalendarSettings();
+      res.json({ 
+        connected: !!settings && settings.isActive === 1,
+        hasTokens: !!settings
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to check Google Calendar status" });
+    }
+  });
+
+  // Disconnect Google Calendar
+  app.post("/api/google-calendar/disconnect", async (req, res) => {
+    try {
+      await storage.disconnectGoogleCalendar();
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to disconnect Google Calendar" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

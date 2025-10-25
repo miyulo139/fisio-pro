@@ -46,6 +46,7 @@ export const appointments = pgTable("appointments", {
   time: text("time").notNull(), // Format: HH:MM
   status: appointmentStatusEnum("status").notNull().default("scheduled"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull().default("150.00"),
+  googleCalendarEventId: text("google_calendar_event_id"), // Google Calendar event ID
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -114,3 +115,25 @@ export const insertPatientFeedbackSchema = createInsertSchema(patientFeedback).o
 
 export type InsertPatientFeedback = z.infer<typeof insertPatientFeedbackSchema>;
 export type PatientFeedback = typeof patientFeedback.$inferSelect;
+
+// Google Calendar Settings table
+export const googleCalendarSettings = pgTable("google_calendar_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token").notNull(),
+  expiryDate: timestamp("expiry_date"),
+  scope: text("scope"),
+  tokenType: text("token_type"),
+  isActive: integer("is_active").notNull().default(1), // 1 = active, 0 = inactive
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertGoogleCalendarSettingsSchema = createInsertSchema(googleCalendarSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type InsertGoogleCalendarSettings = z.infer<typeof insertGoogleCalendarSettingsSchema>;
+export type GoogleCalendarSettings = typeof googleCalendarSettings.$inferSelect;
