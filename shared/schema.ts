@@ -46,6 +46,8 @@ export const appointments = pgTable("appointments", {
   time: text("time").notNull(), // Format: HH:MM
   status: appointmentStatusEnum("status").notNull().default("scheduled"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull().default("150.00"),
+  isPaid: integer("is_paid").notNull().default(0), // 0 = not paid, 1 = paid
+  treatmentNotes: text("treatment_notes"), // Treatment notes from therapist
   googleCalendarEventId: text("google_calendar_event_id"), // Google Calendar event ID
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });

@@ -135,7 +135,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           patientName: patient.name,
           date: appointment.date,
           time: appointment.time,
-          duration: appointment.duration,
+          duration: 60, // 60 minutes default duration
           status: appointment.status,
           googleCalendarEventId: appointment.googleCalendarEventId,
         });
@@ -175,7 +175,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             patientName: patient.name,
             date: appointment.date,
             time: appointment.time,
-            duration: appointment.duration,
+            duration: 60, // 60 minutes default duration
             status: appointment.status,
             googleCalendarEventId: appointment.googleCalendarEventId,
           });
@@ -217,7 +217,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           patientName: patient.name,
           date: appointment.date,
           time: appointment.time,
-          duration: appointment.duration,
+          duration: 60, // 60 minutes default duration
           status: appointment.status,
           googleCalendarEventId: appointment.googleCalendarEventId,
         });
