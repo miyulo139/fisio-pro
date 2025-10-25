@@ -109,16 +109,26 @@ Endpoints completos implementados:
 - Validación con Zod en backend y frontend
 - Manejo de estados de carga y errores
 
+## Estado del Proyecto
+**✅ INTEGRACIÓN BACKEND COMPLETA** - Todas las páginas conectadas a PostgreSQL
+
+### Páginas Integradas con API:
+1. ✅ **Dashboard** - Estadísticas en tiempo real desde la base de datos
+2. ✅ **Pacientes** - CRUD completo con persistencia
+3. ✅ **Ejercicios** - Catálogo y asignación desde API
+4. ✅ **Citas** - Gestión completa de citas (crear, ver, actualizar estado)
+5. ✅ **Portal Paciente** - Ejercicios asignados con seguimiento de progreso
+
 ## Última Actualización
 - Fecha: Octubre 25, 2025
 - Cambios recientes:
-  - **Integración completa con PostgreSQL**: Todos los datos ahora persisten en la base de datos
-  - **API REST completa**: Implementados todos los endpoints con validación Zod
-  - **Seed de datos**: Base de datos poblada con datos realistas de demostración
-  - **Frontend conectado**: Dashboard, Pacientes y Ejercicios usando API real
+  - **✨ INTEGRACIÓN COMPLETA**: Todas las páginas ahora usan datos persistentes de PostgreSQL
+  - **Citas**: Creación individual/múltiple, actualización de estado, cálculo dinámico de ingresos
+  - **Portal Paciente**: Selector de paciente, carga de ejercicios asignados, tracking de completitud
+  - **Manejo de errores**: Toasts de éxito/error basados en resultado real de API
+  - **Validación**: Zod en todos los endpoints del backend
+  - **Seed de datos**: Base de datos poblada con 12 pacientes, 29 citas, 12 ejercicios
   - Renombrado de "FisioCRM" a "FisioPro"
-  - Implementación de diseño estilo Monday.com
-  - Agregado gráfico de encuestas de satisfacción de pacientes
-  - Integración de 6 imágenes personalizadas de ejercicios
-  - Sistema de agendamiento múltiple de citas
-  - Interfaz mejorada con resumen de citas y precios totales
+  - Diseño estilo Monday.com con sidebar azul vibrante
+  - Gráficos de feedback de pacientes y estadísticas
+  - 6 imágenes personalizadas de ejercicios integradas
