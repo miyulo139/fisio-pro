@@ -207,6 +207,83 @@ export default function AddMultipleAppointmentsDialog() {
 
   const selectedPatient = patients.find(p => p.id === patientId);
 
+  // Navigation button handlers and renderers
+  const renderFooterButtons = () => {
+    if (step === 'patient') {
+      return (
+        <>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+            Cancelar
+          </Button>
+          <Button 
+            onClick={() => setStep('dates')}
+            disabled={!patientId}
+            data-testid="button-next-to-dates"
+          >
+            Continuar a Fechas
+          </Button>
+        </>
+      );
+    }
+
+    if (step === 'dates') {
+      return (
+        <>
+          <Button type="button" variant="outline" onClick={() => setStep('patient')}>
+            Atrás
+          </Button>
+          <Button 
+            onClick={() => setStep('times')}
+            disabled={selectedDates.length === 0}
+            data-testid="button-next-to-times"
+          >
+            Continuar a Horarios ({selectedDates.length})
+          </Button>
+        </>
+      );
+    }
+
+    if (step === 'times') {
+      return (
+        <>
+          <Button type="button" variant="outline" onClick={() => setStep('dates')}>
+            Atrás
+          </Button>
+          <Button 
+            onClick={() => setStep('review')}
+            disabled={!canProceedToReview()}
+            data-testid="button-next-to-review"
+          >
+            Revisar Citas
+          </Button>
+        </>
+      );
+    }
+
+    if (step === 'review') {
+      return (
+        <>
+          <Button type="button" variant="outline" onClick={() => setStep('times')}>
+            Atrás
+          </Button>
+          <Button 
+            onClick={handleSubmit}
+            size="lg"
+            data-testid="button-submit-multiple-appointments"
+            disabled={createMultipleAppointmentsMutation.isPending}
+          >
+            {createMultipleAppointmentsMutation.isPending 
+              ? 'Confirmando...' 
+              : `Confirmar ${selectedDates.length} ${selectedDates.length === 1 ? 'Cita' : 'Citas'}`
+            }
+          </Button>
+        </>
+      );
+    }
+
+    return null;
+  };
+
   // Custom day renderer for calendar to show appointment count
   const modifiers = {
     hasAppointments: (date: Date) => {
@@ -237,7 +314,7 @@ export default function AddMultipleAppointmentsDialog() {
           Agendar Múltiples Citas
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="text-2xl">Agendar Múltiples Citas</DialogTitle>
           <p className="text-sm text-muted-foreground mt-1">
@@ -248,7 +325,8 @@ export default function AddMultipleAppointmentsDialog() {
           </p>
         </DialogHeader>
 
-        <div className="space-y-6 mt-4">
+        <div className="flex-1 overflow-y-auto mt-4">
+          <div className="space-y-6 px-1">
           {/* Step 1: Patient Selection */}
           {step === 'patient' && (
             <div className="space-y-6">
@@ -278,19 +356,6 @@ export default function AddMultipleAppointmentsDialog() {
                   className="h-12"
                   data-testid="input-appointment-price-multiple"
                 />
-              </div>
-
-              <div className="flex justify-end gap-3 pt-4 border-t">
-                <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-                  Cancelar
-                </Button>
-                <Button 
-                  onClick={() => setStep('dates')}
-                  disabled={!patientId}
-                  data-testid="button-next-to-dates"
-                >
-                  Continuar a Fechas
-                </Button>
               </div>
             </div>
           )}
@@ -337,19 +402,6 @@ export default function AddMultipleAppointmentsDialog() {
                   </CardContent>
                 </Card>
               )}
-
-              <div className="flex justify-between gap-3 pt-4 border-t">
-                <Button type="button" variant="outline" onClick={() => setStep('patient')}>
-                  Atrás
-                </Button>
-                <Button 
-                  onClick={() => setStep('times')}
-                  disabled={selectedDates.length === 0}
-                  data-testid="button-next-to-times"
-                >
-                  Continuar a Horarios ({selectedDates.length})
-                </Button>
-              </div>
             </div>
           )}
 
@@ -419,19 +471,6 @@ export default function AddMultipleAppointmentsDialog() {
                     </Card>
                   );
                 })}
-              </div>
-
-              <div className="flex justify-between gap-3 pt-4 border-t">
-                <Button type="button" variant="outline" onClick={() => setStep('dates')}>
-                  Atrás
-                </Button>
-                <Button 
-                  onClick={() => setStep('review')}
-                  disabled={!canProceedToReview()}
-                  data-testid="button-next-to-review"
-                >
-                  Revisar Citas
-                </Button>
               </div>
             </div>
           )}
@@ -512,25 +551,14 @@ export default function AddMultipleAppointmentsDialog() {
                   </div>
                 </CardContent>
               </Card>
-
-              <div className="flex justify-between gap-3 pt-4 border-t">
-                <Button type="button" variant="outline" onClick={() => setStep('times')}>
-                  Atrás
-                </Button>
-                <Button 
-                  onClick={handleSubmit}
-                  size="lg"
-                  data-testid="button-submit-multiple-appointments"
-                  disabled={createMultipleAppointmentsMutation.isPending}
-                >
-                  {createMultipleAppointmentsMutation.isPending 
-                    ? 'Confirmando...' 
-                    : `Confirmar ${selectedDates.length} ${selectedDates.length === 1 ? 'Cita' : 'Citas'}`
-                  }
-                </Button>
-              </div>
             </div>
           )}
+          </div>
+        </div>
+
+        {/* Fixed Footer with Navigation Buttons */}
+        <div className="flex justify-between gap-3 pt-4 px-6 pb-6 border-t bg-background">
+          {renderFooterButtons()}
         </div>
       </DialogContent>
     </Dialog>
