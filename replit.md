@@ -25,10 +25,12 @@ FisioPro es una aplicación web completa de gestión (CRM) diseñada específica
 
 ### 3. Gestión de Citas
 - Calendario visual mensual con indicadores de ocupación
-- Creación de nuevas citas
+- **Agendamiento de citas individuales y múltiples**
+- **Sistema de agendamiento múltiple**: permite agendar varias citas para un paciente de una sola vez
 - Vista diaria con horarios
 - Estados: agendada, completada, cancelada
 - Resumen de ingresos por día
+- Funcionalidad de agregar, revisar y eliminar citas antes de confirmar
 
 ### 4. Biblioteca de Ejercicios
 - Catálogo completo de ejercicios terapéuticos
@@ -81,9 +83,11 @@ La aplicación incluye datos de ejemplo para demostración:
 5. `/portal-paciente` - Portal para pacientes
 
 ## Última Actualización
-- Fecha: Octubre 12, 2025
+- Fecha: Octubre 25, 2025
 - Cambios recientes:
   - Renombrado de "FisioCRM" a "FisioPro"
   - Implementación de diseño estilo Monday.com
   - Agregado gráfico de encuestas de satisfacción de pacientes
   - Integración de 6 imágenes personalizadas de ejercicios
+  - **Nuevo sistema de agendamiento múltiple de citas**: permite agendar múltiples citas para un paciente de una sola vez
+  - Interfaz mejorada con resumen de citas y precios totales

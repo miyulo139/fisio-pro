@@ -2,6 +2,7 @@ import { useState } from 'react';
 import AppointmentCard from '@/components/AppointmentCard';
 import CalendarView from '@/components/CalendarView';
 import AddAppointmentDialog from '@/components/AddAppointmentDialog';
+import AddMultipleAppointmentsDialog from '@/components/AddMultipleAppointmentsDialog';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export default function Citas() {
@@ -61,9 +62,14 @@ export default function Citas() {
           <h1 className="text-4xl font-bold text-foreground">Citas</h1>
           <p className="text-muted-foreground mt-2 text-lg">Gestiona tus citas y horarios</p>
         </div>
-        <AddAppointmentDialog 
-          onAddAppointment={(appointment) => console.log('Nueva cita:', appointment)}
-        />
+        <div className="flex gap-3">
+          <AddAppointmentDialog 
+            onAddAppointment={(appointment) => console.log('Nueva cita:', appointment)}
+          />
+          <AddMultipleAppointmentsDialog 
+            onAddAppointments={(appointments) => console.log('Múltiples citas:', appointments)}
+          />
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
