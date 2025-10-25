@@ -33,33 +33,59 @@ export default function PatientDetail() {
     },
   });
 
-  const updateTreatmentMutation = useMutation({
+  const updateNotesMutation = useMutation({
     mutationFn: async ({ 
       appointmentId, 
-      treatmentNotes, 
-      isPaid 
+      treatmentNotes 
     }: { 
       appointmentId: string; 
-      treatmentNotes?: string; 
-      isPaid?: number 
+      treatmentNotes: string; 
     }) => {
       return await apiRequest('PATCH', `/api/appointments/${appointmentId}/treatment`, {
         treatmentNotes,
-        isPaid,
       });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/patients', id, 'history'] });
       setEditingNotes(null);
       toast({
-        title: "Actualizado",
-        description: "La información de la cita se actualizó correctamente",
+        title: "Notas guardadas",
+        description: "Las notas de tratamiento se guardaron correctamente",
       });
     },
     onError: () => {
       toast({
         title: "Error",
-        description: "No se pudo actualizar la información",
+        description: "No se pudieron guardar las notas",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const updatePaymentMutation = useMutation({
+    mutationFn: async ({ 
+      appointmentId, 
+      isPaid 
+    }: { 
+      appointmentId: string; 
+      isPaid: number 
+    }) => {
+      return await apiRequest('PATCH', `/api/appointments/${appointmentId}/treatment`, {
+        isPaid,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patients', id, 'history'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard'] });
+      toast({
+        title: "Estado actualizado",
+        description: "El estado de pago se actualizó correctamente",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo actualizar el estado de pago",
         variant: "destructive",
       });
     },
@@ -134,14 +160,14 @@ export default function PatientDetail() {
   };
 
   const handleSaveNotes = (appointmentId: string) => {
-    updateTreatmentMutation.mutate({
+    updateNotesMutation.mutate({
       appointmentId,
       treatmentNotes: notesText,
     });
   };
 
   const handleTogglePaid = (appointmentId: string, currentPaid: number) => {
-    updateTreatmentMutation.mutate({
+    updatePaymentMutation.mutate({
       appointmentId,
       isPaid: currentPaid === 1 ? 0 : 1,
     });

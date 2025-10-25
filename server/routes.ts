@@ -486,7 +486,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ]);
 
       const completedAppointments = appointments.filter(a => a.status === 'completed');
-      const totalRevenue = completedAppointments.reduce((sum, a) => sum + Number(a.price), 0);
+      const totalRevenue = appointments
+        .filter(a => a.status === 'completed' && a.isPaid === 1)
+        .reduce((sum, a) => sum + Number(a.price), 0);
 
       res.json({
         totalPatients: patients.length,
