@@ -7,7 +7,22 @@ import AddAppointmentDialog from '@/components/AddAppointmentDialog';
 import AddMultipleAppointmentsDialog from '@/components/AddMultipleAppointmentsDialog';
 import GoogleCalendarConnect from '@/components/GoogleCalendarConnect';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { 
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
+import { Check, X, Trash2, Filter, CheckSquare, Square } from "lucide-react";
 import type { Appointment, Patient } from '@shared/schema';
 
 interface AppointmentWithPatient extends Appointment {
@@ -16,6 +31,12 @@ interface AppointmentWithPatient extends Appointment {
 
 export default function Citas() {
   const [selectedDate, setSelectedDate] = useState<Date>(new Date(2025, 9, 15));
+  const [filterPatient, setFilterPatient] = useState<string>('all');
+  const [filterDateFrom, setFilterDateFrom] = useState<string>('');
+  const [filterDateTo, setFilterDateTo] = useState<string>('');
+  const [selectedAppointments, setSelectedAppointments] = useState<Set<string>>(new Set());
+  const [bulkAction, setBulkAction] = useState<'complete' | 'cancel' | 'delete' | null>(null);
+  const [showBulkConfirm, setShowBulkConfirm] = useState(false);
   const { toast } = useToast();
 
   const { data: appointments = [], isLoading: appointmentsLoading } = useQuery<Appointment[]>({
@@ -43,6 +64,23 @@ export default function Citas() {
     },
   });
 
+  const deleteAppointmentMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest('DELETE', `/api/appointments/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/appointments'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard'] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo eliminar la cita",
+        variant: "destructive",
+      });
+    },
+  });
+
   // Enrich appointments with patient names
   const appointmentsWithPatients: AppointmentWithPatient[] = appointments.map(apt => {
     const patient = patients.find(p => p.id === apt.patientId);
@@ -61,11 +99,35 @@ export default function Citas() {
   }, {} as Record<string, number>);
 
   // Filter appointments for selected date
-  const todayAppointments = appointmentsWithPatients.filter(apt => {
+  let filteredAppointments = appointmentsWithPatients.filter(apt => {
     const aptDate = new Date(apt.date);
     return aptDate.toDateString() === selectedDate.toDateString();
-  }).sort((a, b) => {
-    // Sort by time
+  });
+
+  // Apply patient filter
+  if (filterPatient !== 'all') {
+    filteredAppointments = filteredAppointments.filter(apt => apt.patientId === filterPatient);
+  }
+
+  // Apply date range filter
+  if (filterDateFrom) {
+    filteredAppointments = filteredAppointments.filter(apt => {
+      const aptDate = new Date(apt.date);
+      const fromDate = new Date(filterDateFrom);
+      return aptDate >= fromDate;
+    });
+  }
+
+  if (filterDateTo) {
+    filteredAppointments = filteredAppointments.filter(apt => {
+      const aptDate = new Date(apt.date);
+      const toDate = new Date(filterDateTo);
+      return aptDate <= toDate;
+    });
+  }
+
+  // Sort by time
+  const todayAppointments = filteredAppointments.sort((a, b) => {
     return a.time.localeCompare(b.time);
   });
 
@@ -126,6 +188,81 @@ export default function Citas() {
     return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
+  // Bulk actions
+  const toggleSelectAll = () => {
+    if (selectedAppointments.size === todayAppointments.length) {
+      setSelectedAppointments(new Set());
+    } else {
+      setSelectedAppointments(new Set(todayAppointments.map(apt => apt.id)));
+    }
+  };
+
+  const toggleSelectAppointment = (id: string) => {
+    const newSelected = new Set(selectedAppointments);
+    if (newSelected.has(id)) {
+      newSelected.delete(id);
+    } else {
+      newSelected.add(id);
+    }
+    setSelectedAppointments(newSelected);
+  };
+
+  const handleBulkAction = (action: 'complete' | 'cancel' | 'delete') => {
+    if (selectedAppointments.size === 0) {
+      toast({
+        title: "No hay citas seleccionadas",
+        description: "Por favor selecciona al menos una cita",
+        variant: "destructive",
+      });
+      return;
+    }
+    setBulkAction(action);
+    setShowBulkConfirm(true);
+  };
+
+  const confirmBulkAction = async () => {
+    if (!bulkAction) return;
+
+    const appointmentIds = Array.from(selectedAppointments);
+    
+    try {
+      if (bulkAction === 'delete') {
+        await Promise.all(
+          appointmentIds.map(id => deleteAppointmentMutation.mutateAsync(id))
+        );
+        toast({
+          title: "Citas eliminadas",
+          description: `${appointmentIds.length} citas han sido eliminadas`,
+        });
+      } else {
+        const status = bulkAction === 'complete' ? 'completed' : 'cancelled';
+        await Promise.all(
+          appointmentIds.map(id => updateAppointmentMutation.mutateAsync({ id, status }))
+        );
+        toast({
+          title: `Citas ${bulkAction === 'complete' ? 'completadas' : 'canceladas'}`,
+          description: `${appointmentIds.length} citas han sido actualizadas`,
+        });
+      }
+      setSelectedAppointments(new Set());
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Ocurrió un error al procesar las citas",
+        variant: "destructive",
+      });
+    }
+
+    setShowBulkConfirm(false);
+    setBulkAction(null);
+  };
+
+  const clearFilters = () => {
+    setFilterPatient('all');
+    setFilterDateFrom('');
+    setFilterDateTo('');
+  };
+
   if (appointmentsLoading) {
     return (
       <div className="p-8">
@@ -151,6 +288,109 @@ export default function Citas() {
       </div>
 
       <GoogleCalendarConnect />
+
+      {/* Filtros */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Filter className="h-5 w-5" />
+            Filtros
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div>
+              <label className="text-sm font-medium mb-2 block">Paciente</label>
+              <Select value={filterPatient} onValueChange={setFilterPatient}>
+                <SelectTrigger data-testid="select-patient-filter">
+                  <SelectValue placeholder="Todos los pacientes" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos los pacientes</SelectItem>
+                  {patients.map(patient => (
+                    <SelectItem key={patient.id} value={patient.id}>
+                      {patient.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-2 block">Desde</label>
+              <Input 
+                type="date" 
+                value={filterDateFrom}
+                onChange={(e) => setFilterDateFrom(e.target.value)}
+                data-testid="input-date-from"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium mb-2 block">Hasta</label>
+              <Input 
+                type="date" 
+                value={filterDateTo}
+                onChange={(e) => setFilterDateTo(e.target.value)}
+                data-testid="input-date-to"
+              />
+            </div>
+            <div className="flex items-end">
+              <Button 
+                variant="outline" 
+                onClick={clearFilters}
+                className="w-full"
+                data-testid="button-clear-filters"
+              >
+                Limpiar Filtros
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Acciones en grupo */}
+      {selectedAppointments.size > 0 && (
+        <Card className="border-primary">
+          <CardContent className="pt-6">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <CheckSquare className="h-5 w-5 text-primary" />
+                <span className="font-medium">
+                  {selectedAppointments.size} cita{selectedAppointments.size !== 1 ? 's' : ''} seleccionada{selectedAppointments.size !== 1 ? 's' : ''}
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleBulkAction('complete')}
+                  data-testid="button-bulk-complete"
+                >
+                  <Check className="h-4 w-4 mr-2" />
+                  Completar
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleBulkAction('cancel')}
+                  data-testid="button-bulk-cancel"
+                >
+                  <X className="h-4 w-4 mr-2" />
+                  Cancelar
+                </Button>
+                <Button
+                  variant="destructive"
+                  size="sm"
+                  onClick={() => handleBulkAction('delete')}
+                  data-testid="button-bulk-delete"
+                >
+                  <Trash2 className="h-4 w-4 mr-2" />
+                  Eliminar
+                </Button>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2">
@@ -206,21 +446,53 @@ export default function Citas() {
       </div>
 
       <div>
-        <h2 className="text-2xl font-semibold mb-6">Citas del Día</h2>
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-2xl font-semibold">Citas del Día</h2>
+          {todayAppointments.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleSelectAll}
+              data-testid="button-select-all"
+            >
+              {selectedAppointments.size === todayAppointments.length ? (
+                <>
+                  <Square className="h-4 w-4 mr-2" />
+                  Deseleccionar Todas
+                </>
+              ) : (
+                <>
+                  <CheckSquare className="h-4 w-4 mr-2" />
+                  Seleccionar Todas
+                </>
+              )}
+            </Button>
+          )}
+        </div>
         {todayAppointments.length > 0 ? (
           <div className="space-y-3">
             {todayAppointments.map(appointment => (
-              <AppointmentCard 
-                key={appointment.id}
-                id={appointment.id}
-                patientName={appointment.patientName || 'Paciente Desconocido'}
-                date={formatDateForCard(appointment.date)}
-                time={appointment.time}
-                status={appointment.status}
-                price={typeof appointment.price === 'string' ? parseFloat(appointment.price) : appointment.price}
-                onComplete={handleComplete}
-                onCancel={handleCancel}
-              />
+              <div key={appointment.id} className="flex items-start gap-3">
+                <div className="pt-4">
+                  <Checkbox
+                    checked={selectedAppointments.has(appointment.id)}
+                    onCheckedChange={() => toggleSelectAppointment(appointment.id)}
+                    data-testid={`checkbox-appointment-${appointment.id}`}
+                  />
+                </div>
+                <div className="flex-1">
+                  <AppointmentCard 
+                    id={appointment.id}
+                    patientName={appointment.patientName || 'Paciente Desconocido'}
+                    date={formatDateForCard(appointment.date)}
+                    time={appointment.time}
+                    status={appointment.status}
+                    price={typeof appointment.price === 'string' ? parseFloat(appointment.price) : appointment.price}
+                    onComplete={handleComplete}
+                    onCancel={handleCancel}
+                  />
+                </div>
+              </div>
             ))}
           </div>
         ) : (
@@ -229,6 +501,34 @@ export default function Citas() {
           </div>
         )}
       </div>
+
+      {/* Diálogo de confirmación para acciones en grupo */}
+      <AlertDialog open={showBulkConfirm} onOpenChange={setShowBulkConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {bulkAction === 'delete' ? '¿Eliminar citas?' : 
+               bulkAction === 'complete' ? '¿Completar citas?' : '¿Cancelar citas?'}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {bulkAction === 'delete' 
+                ? `Estás a punto de eliminar ${selectedAppointments.size} cita${selectedAppointments.size !== 1 ? 's' : ''}. Esta acción no se puede deshacer.`
+                : `Estás a punto de ${bulkAction === 'complete' ? 'completar' : 'cancelar'} ${selectedAppointments.size} cita${selectedAppointments.size !== 1 ? 's' : ''}.`
+              }
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-bulk">Cancelar</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={confirmBulkAction}
+              data-testid="button-confirm-bulk"
+              className={bulkAction === 'delete' ? 'bg-destructive hover:bg-destructive/90' : ''}
+            >
+              Confirmar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
