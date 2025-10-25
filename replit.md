@@ -20,8 +20,14 @@ FisioPro es una aplicación web completa de gestión (CRM) diseñada específica
 ### 2. Gestión de Pacientes
 - Registro de pacientes con datos completos
 - Búsqueda por nombre, email o teléfono
-- Vista de historial de sesiones
 - Listado ordenado alfabéticamente
+- **🆕 Vista de Detalle de Paciente**: Al hacer clic en el nombre de un paciente se accede a:
+  - Información completa del paciente (nombre, teléfono, email)
+  - **Próximas citas agendadas** con fecha, hora y precio
+  - **Historial completo de atenciones** ordenado por fecha
+  - **Estado de pago por cita** con toggle para marcar como pagada/no pagada
+  - **Notas de tratamiento** editables para cada cita completada
+  - **Resumen estadístico**: total de citas, citas completadas, ingresos totales, pendiente de pago
 
 ### 3. Gestión de Citas
 - Calendario visual mensual con indicadores de ocupación
@@ -84,35 +90,38 @@ La aplicación incluye datos de ejemplo para demostración:
 
 ## Páginas Principales
 1. `/` - Dashboard con estadísticas y gráficos
-2. `/pacientes` - Gestión de pacientes
-3. `/citas` - Calendario y gestión de citas
-4. `/ejercicios` - Biblioteca de ejercicios
-5. `/portal-paciente` - Portal para pacientes
+2. `/pacientes` - Gestión de pacientes (lista completa)
+3. **🆕 `/pacientes/:id`** - Vista de detalle de paciente con historial completo
+4. `/citas` - Calendario y gestión de citas
+5. `/ejercicios` - Biblioteca de ejercicios
+6. `/portal-paciente` - Portal para pacientes
 
 ## Arquitectura Backend
 
 ### Base de Datos (PostgreSQL + Drizzle ORM)
 Esquema completo con 6 tablas principales:
 - **patients**: Información de pacientes (id, name, email, phone)
-- **appointments**: Citas médicas (id, patientId, date, time, duration, status, price, googleCalendarEventId)
+- **appointments**: Citas médicas (id, patientId, date, time, status, price, **isPaid**, **treatmentNotes**, googleCalendarEventId)
 - **exercises**: Catálogo de ejercicios (id, name, category, duration, difficulty, imageUrl)
 - **patient_exercises**: Relación muchos-a-muchos entre pacientes y ejercicios (assignedAt, completed)
 - **patient_feedback**: Encuestas de satisfacción (patientId, appointmentId, attention, facilities, results, punctuality, communication, comments)
-- **🆕 google_calendar_settings**: Configuración de OAuth para Google Calendar (accessToken, refreshToken, expiryDate, isActive)
+- **google_calendar_settings**: Configuración de OAuth para Google Calendar (accessToken, refreshToken, expiryDate, isActive)
 
 ### API REST (Express)
 Endpoints completos implementados:
 - **GET/POST /api/patients** - CRUD de pacientes
+- **🆕 GET /api/patients/:id/history** - Obtener historial completo del paciente (citas y ejercicios)
 - **GET/POST /api/appointments** - Gestión de citas (individuales y múltiples)
+- **🆕 PATCH /api/appointments/:id/treatment** - Actualizar notas de tratamiento y estado de pago
 - **GET /api/exercises** - Catálogo de ejercicios
 - **POST /api/patient-exercises** - Asignación de ejercicios
 - **POST /api/patient-feedback** - Registro de feedback
 - **GET /api/stats/dashboard** - Estadísticas agregadas para dashboard
 - **GET /api/feedback/stats** - Estadísticas de encuestas
-- **🆕 GET /api/auth/google/url** - Obtener URL de autorización OAuth
-- **🆕 GET /api/auth/google/callback** - Callback de OAuth de Google
-- **🆕 GET /api/google-calendar/status** - Verificar estado de conexión
-- **🆕 POST /api/google-calendar/disconnect** - Desconectar Google Calendar
+- **GET /api/auth/google/url** - Obtener URL de autorización OAuth
+- **GET /api/auth/google/callback** - Callback de OAuth de Google
+- **GET /api/google-calendar/status** - Verificar estado de conexión
+- **POST /api/google-calendar/disconnect** - Desconectar Google Calendar
 
 ### Frontend-Backend Integration
 - TanStack Query para fetching de datos con cache automático
@@ -125,15 +134,25 @@ Endpoints completos implementados:
 
 ### Páginas Integradas con API:
 1. ✅ **Dashboard** - Estadísticas en tiempo real desde la base de datos
-2. ✅ **Pacientes** - CRUD completo con persistencia
-3. ✅ **Ejercicios** - Catálogo y asignación desde API
-4. ✅ **Citas** - Gestión completa de citas (crear, ver, actualizar estado)
-5. ✅ **Portal Paciente** - Ejercicios asignados con seguimiento de progreso
+2. ✅ **Pacientes** - CRUD completo con persistencia y navegación a vista de detalle
+3. ✅ **🆕 Detalle de Paciente** - Vista completa con historial, estado de pago y notas de tratamiento
+4. ✅ **Ejercicios** - Catálogo y asignación desde API
+5. ✅ **Citas** - Gestión completa de citas (crear, ver, actualizar estado)
+6. ✅ **Portal Paciente** - Ejercicios asignados con seguimiento de progreso
 
 ## Última Actualización
 - Fecha: Octubre 25, 2025
 - Cambios recientes:
-  - **🆕 INTEGRACIÓN CON GOOGLE CALENDAR**: Sincronización automática bidireccional
+  - **🆕 VISTA DE DETALLE DE PACIENTE**: Nueva página con información completa
+    - Navegación desde la lista de pacientes (click en nombre)
+    - Historial completo de atenciones ordenado por fecha
+    - Próximas citas agendadas
+    - Sistema de estado de pago por cita (pagada/no pagada)
+    - Notas de tratamiento editables para cada cita
+    - Resumen con estadísticas clave (total de citas, ingresos, pendientes)
+    - Nuevos endpoints: GET /api/patients/:id/history, PATCH /api/appointments/:id/treatment
+    - Nuevos campos en appointments: isPaid, treatmentNotes
+  - **INTEGRACIÓN CON GOOGLE CALENDAR**: Sincronización automática bidireccional
     - Servicio OAuth 2.0 completo (`server/googleCalendar.ts`)
     - Endpoints de autenticación y gestión de tokens
     - Sincronización automática al crear/actualizar/eliminar citas
