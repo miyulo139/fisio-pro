@@ -7,6 +7,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarHeader,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { LayoutDashboard, Users, Calendar, Settings, Activity, Dumbbell, Heart } from "lucide-react";
 import { Link, useLocation } from "wouter";
@@ -46,6 +47,7 @@ const menuItems = [
 
 export function AppSidebar() {
   const [location] = useLocation();
+  const { setOpenMobile } = useSidebar();
 
   return (
     <Sidebar className="border-none">
@@ -71,7 +73,11 @@ export function AppSidebar() {
                     isActive={location === item.url}
                     className="sidebar-item-hover rounded-lg px-3 py-2.5 text-white hover:bg-white/10 data-[active=true]:bg-white/15"
                   >
-                    <Link href={item.url} data-testid={`link-${item.title.toLowerCase()}`}>
+                    <Link 
+                      href={item.url} 
+                      data-testid={`link-${item.title.toLowerCase()}`}
+                      onClick={() => setOpenMobile(false)}
+                    >
                       <item.icon className="h-5 w-5" />
                       <span className="font-medium">{item.title}</span>
                     </Link>
