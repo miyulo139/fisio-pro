@@ -1,7 +1,7 @@
-# FisioPro - CRM para Fisioterapeutas
+# guIA - CRM para Fisioterapeutas
 
 ### Overview
-FisioPro is a comprehensive web-based Customer Relationship Management (CRM) application designed specifically for physiotherapists. It enables efficient management of patients, appointment scheduling, statistical visualization, exercise assignment, and patient feedback collection. The project aims to streamline clinic operations, improve patient engagement, and provide valuable insights into practice performance.
+guIA is a comprehensive web-based Customer Relationship Management (CRM) application designed specifically for physiotherapists. It enables efficient management of patients, appointment scheduling, statistical visualization, exercise assignment, and patient feedback collection. The project aims to streamline clinic operations, improve patient engagement, and provide valuable insights into practice performance.
 
 ### User Preferences
 I prefer detailed explanations.

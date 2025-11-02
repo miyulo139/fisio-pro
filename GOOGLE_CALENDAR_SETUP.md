@@ -1,12 +1,12 @@
-# Configuración de Google Calendar para FisioPro
+# Configuración de Google Calendar para guIA
 
-Esta guía te ayudará a conectar FisioPro con Google Calendar para sincronizar automáticamente las citas.
+Esta guía te ayudará a conectar guIA con Google Calendar para sincronizar automáticamente las citas.
 
 ## Paso 1: Crear Proyecto en Google Cloud Console
 
 1. Ve a [Google Cloud Console](https://console.cloud.google.com/)
 2. Crea un nuevo proyecto o selecciona uno existente
-3. Dale un nombre como "FisioPro Calendar Integration"
+3. Dale un nombre como "guIA Calendar Integration"
 
 ## Paso 2: Habilitar Google Calendar API
 
@@ -19,7 +19,7 @@ Esta guía te ayudará a conectar FisioPro con Google Calendar para sincronizar 
 1. Ve a **APIs y Servicios → Pantalla de consentimiento de OAuth**
 2. Selecciona **Externo** como tipo de usuario
 3. Completa la información requerida:
-   - **Nombre de la aplicación**: FisioPro
+   - **Nombre de la aplicación**: guIA
    - **Correo de asistencia al usuario**: Tu correo electrónico
    - **Logotipo de la aplicación**: (Opcional)
    - **Correo del desarrollador**: Tu correo electrónico
@@ -38,7 +38,7 @@ Esta guía te ayudará a conectar FisioPro con Google Calendar para sincronizar 
 2. Haz clic en **Crear credenciales → ID de cliente de OAuth 2.0**
 3. Selecciona **Aplicación web** como tipo de aplicación
 4. Configura lo siguiente:
-   - **Nombre**: FisioPro Web Client
+   - **Nombre**: guIA Web Client
    - **Orígenes de JavaScript autorizados**: 
      - `http://localhost:5000`
      - (Opcional) Tu dominio de producción si lo tienes
@@ -80,7 +80,7 @@ GOOGLE_REDIRECT_URI=https://tu-repl-name.tu-username.repl.co/api/auth/google/cal
 ## Paso 7: Conectar Google Calendar desde la Aplicación
 
 1. Reinicia el servidor de la aplicación
-2. Ve a la página de Citas en FisioPro
+2. Ve a la página de Citas en guIA
 3. Busca el botón "Conectar Google Calendar"
 4. Haz clic y autoriza el acceso
 5. Serás redirigido de vuelta a la aplicación
@@ -103,7 +103,7 @@ GOOGLE_REDIRECT_URI=https://tu-repl-name.tu-username.repl.co/api/auth/google/cal
 
 ## Características de la Sincronización
 
-Una vez conectado Google Calendar, FisioPro:
+Una vez conectado Google Calendar, guIA:
 - ✅ Crea eventos automáticamente cuando se agenda una cita
 - ✅ Incluye el nombre del paciente en el título del evento
 - ✅ Establece recordatorios (30 minutos antes y 1 día antes)
