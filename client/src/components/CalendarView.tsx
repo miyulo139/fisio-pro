@@ -51,7 +51,8 @@ export default function CalendarView({
   };
 
   const timeSlots: TimeSlot[] = workingHours.map(time => {
-    const appointment = dayAppointments.find(apt => apt.time === time);
+    // Only consider non-cancelled appointments as occupied
+    const appointment = dayAppointments.find(apt => apt.time === time && apt.status !== 'cancelled');
     
     if (appointment) {
       return {
