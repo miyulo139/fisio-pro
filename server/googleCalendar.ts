@@ -288,3 +288,67 @@ export async function deleteAppointmentFromCalendar(
     return false;
   }
 }
+
+// ============ BIDIRECTIONAL SYNC FUNCTIONS ============
+
+export interface CalendarSyncResult {
+  synced: boolean;
+  deletedFromLocal: string[];
+  errors: string[];
+  lastSyncTime: string;
+}
+
+export async function getAllCalendarEventIds(): Promise<Set<string>> {
+  try {
+    const connected = await isCalendarConnected();
+    if (!connected) {
+      return new Set();
+    }
+
+    const calendar = await getGoogleCalendarClient();
+    
+    const now = new Date();
+    const threeMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 3, 1);
+    const threeMonthsAhead = new Date(now.getFullYear(), now.getMonth() + 3, 0);
+
+    const response = await calendar.events.list({
+      calendarId: 'primary',
+      timeMin: threeMonthsAgo.toISOString(),
+      timeMax: threeMonthsAhead.toISOString(),
+      maxResults: 2500,
+      singleEvents: true,
+      orderBy: 'startTime',
+    });
+
+    const eventIds = new Set<string>();
+    (response.data.items || []).forEach(event => {
+      if (event.id) {
+        eventIds.add(event.id);
+      }
+    });
+
+    return eventIds;
+  } catch (error) {
+    console.error('Error getting calendar event IDs:', error);
+    return new Set();
+  }
+}
+
+export async function checkEventExists(eventId: string): Promise<boolean> {
+  try {
+    const calendar = await getGoogleCalendarClient();
+    
+    await calendar.events.get({
+      calendarId: 'primary',
+      eventId: eventId,
+    });
+    
+    return true;
+  } catch (error: any) {
+    if (error?.code === 404 || error?.status === 404) {
+      return false;
+    }
+    console.error('Error checking event existence:', error);
+    return true;
+  }
+}

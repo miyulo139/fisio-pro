@@ -15,7 +15,13 @@ import {
   isCalendarConnected,
   listUpcomingEvents,
   listEventsInRange,
+  getAllCalendarEventIds,
+  type CalendarSyncResult,
 } from "./googleCalendar";
+
+// Track sync state
+let lastSyncTime: Date | null = null;
+let syncInProgress = false;
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // ============ PATIENT ROUTES ============
@@ -568,6 +574,143 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to fetch calendar events" });
     }
   });
+
+  // Bidirectional sync: Sync appointments with Google Calendar
+  app.post("/api/google-calendar/sync", async (req, res) => {
+    try {
+      const result = await performBidirectionalSync();
+      res.json(result);
+    } catch (error) {
+      console.error('Error during bidirectional sync:', error);
+      res.status(500).json({ error: "Failed to sync with Google Calendar" });
+    }
+  });
+
+  // Get sync status
+  app.get("/api/google-calendar/sync-status", async (req, res) => {
+    try {
+      const connected = await isCalendarConnected();
+      res.json({ 
+        connected,
+        lastSyncTime: lastSyncTime?.toISOString() || null,
+        syncInProgress
+      });
+    } catch (error) {
+      res.json({ connected: false, lastSyncTime: null, syncInProgress: false });
+    }
+  });
+
+  // Bidirectional sync function
+  async function performBidirectionalSync(): Promise<CalendarSyncResult> {
+    if (syncInProgress) {
+      return {
+        synced: false,
+        deletedFromLocal: [],
+        errors: ['Sync already in progress'],
+        lastSyncTime: lastSyncTime?.toISOString() || '',
+      };
+    }
+
+    syncInProgress = true;
+    const deletedFromLocal: string[] = [];
+    const errors: string[] = [];
+
+    try {
+      const connected = await isCalendarConnected();
+      if (!connected) {
+        return {
+          synced: false,
+          deletedFromLocal: [],
+          errors: ['Google Calendar not connected'],
+          lastSyncTime: lastSyncTime?.toISOString() || '',
+        };
+      }
+
+      // Get all appointments with Google Calendar event IDs
+      const allAppointments = await storage.getAllAppointments();
+      const appointmentsWithEventId = allAppointments.filter(apt => apt.googleCalendarEventId);
+
+      // Get all current event IDs from Google Calendar (without title filter)
+      const calendarEventIds = await getAllCalendarEventIds();
+      console.log(`Found ${calendarEventIds.size} events in Google Calendar, checking ${appointmentsWithEventId.length} local appointments`);
+
+      // Safety check: if calendar returns empty or very few events but we have many appointments,
+      // this might be an API error - skip sync to avoid data loss
+      if (calendarEventIds.size === 0 && appointmentsWithEventId.length > 0) {
+        console.warn('Calendar returned 0 events but we have appointments - skipping sync to prevent data loss');
+        return {
+          synced: false,
+          deletedFromLocal: [],
+          errors: ['Calendar API returned empty results - sync skipped for safety'],
+          lastSyncTime: lastSyncTime?.toISOString() || '',
+        };
+      }
+
+      // Check each appointment's event - if deleted from calendar, delete from local
+      for (const appointment of appointmentsWithEventId) {
+        if (appointment.googleCalendarEventId && !calendarEventIds.has(appointment.googleCalendarEventId)) {
+          // Event was deleted from Google Calendar, delete from local
+          try {
+            await storage.deleteAppointment(appointment.id);
+            deletedFromLocal.push(appointment.id);
+            console.log(`Deleted appointment ${appointment.id} - event ${appointment.googleCalendarEventId} was removed from Google Calendar`);
+          } catch (err) {
+            errors.push(`Failed to delete appointment ${appointment.id}`);
+            console.error(`Failed to delete appointment ${appointment.id}:`, err);
+          }
+        }
+      }
+
+      lastSyncTime = new Date();
+      
+      return {
+        synced: true,
+        deletedFromLocal,
+        errors,
+        lastSyncTime: lastSyncTime.toISOString(),
+      };
+    } catch (error) {
+      console.error('Bidirectional sync error:', error);
+      return {
+        synced: false,
+        deletedFromLocal,
+        errors: [...errors, 'Sync failed: ' + (error as Error).message],
+        lastSyncTime: lastSyncTime?.toISOString() || '',
+      };
+    } finally {
+      syncInProgress = false;
+    }
+  }
+
+  // Start automatic sync every 2 minutes
+  const SYNC_INTERVAL = 2 * 60 * 1000; // 2 minutes
+  setInterval(async () => {
+    try {
+      const connected = await isCalendarConnected();
+      if (connected) {
+        console.log('Running automatic calendar sync...');
+        const result = await performBidirectionalSync();
+        if (result.deletedFromLocal.length > 0) {
+          console.log(`Sync completed: ${result.deletedFromLocal.length} appointments removed`);
+        }
+      }
+    } catch (error) {
+      console.error('Automatic sync error:', error);
+    }
+  }, SYNC_INTERVAL);
+
+  // Run initial sync after 10 seconds
+  setTimeout(async () => {
+    try {
+      const connected = await isCalendarConnected();
+      if (connected) {
+        console.log('Running initial calendar sync...');
+        await performBidirectionalSync();
+      }
+    } catch (error) {
+      console.error('Initial sync error:', error);
+    }
+  }, 10000);
 
   const httpServer = createServer(app);
   return httpServer;
