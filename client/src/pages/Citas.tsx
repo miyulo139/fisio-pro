@@ -103,11 +103,13 @@ export default function Citas() {
     return `${year}-${month}-${day}`;
   };
 
-  // Calculate appointments by date for calendar
-  const appointmentsByDate = appointmentsWithPatients.reduce((acc, apt) => {
-    acc[apt.date] = (acc[apt.date] || 0) + 1;
-    return acc;
-  }, {} as Record<string, number>);
+  // Calculate appointments by date for calendar (exclude cancelled)
+  const appointmentsByDate = appointmentsWithPatients
+    .filter(apt => apt.status !== 'cancelled')
+    .reduce((acc, apt) => {
+      acc[apt.date] = (acc[apt.date] || 0) + 1;
+      return acc;
+    }, {} as Record<string, number>);
 
   // Filter appointments
   let filteredAppointments = [...appointmentsWithPatients];
