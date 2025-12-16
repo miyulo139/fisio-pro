@@ -252,15 +252,14 @@ export async function syncAppointmentToCalendar(
     const endHours = hours + Math.floor((minutes + appointment.duration) / 60);
     const endMinutes = (minutes + appointment.duration) % 60;
 
-    const startDateTime = `${appointment.date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00`;
-    const endDateTime = `${appointment.date}T${String(endHours).padStart(2, '0')}:${String(endMinutes).padStart(2, '0')}:00`;
+    const startDateTime = `${appointment.date}T${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')}:00-06:00`;
+    const endDateTime = `${appointment.date}T${String(endHours).padStart(2, '0')}:${String(endMinutes).padStart(2, '0')}:00-06:00`;
 
     const eventData: CalendarEventData = {
       summary: `Sesión de Fisioterapia - ${appointment.patientName}`,
       description: `Cita de fisioterapia con ${appointment.patientName}\nEstado: ${appointment.status}`,
       startDateTime: startDateTime,
       endDateTime: endDateTime,
-      timeZone: 'America/Mexico_City',
     };
 
     if (appointment.googleCalendarEventId) {
