@@ -112,14 +112,29 @@ export default function AddAppointmentDialog() {
           </div>
           <div className="space-y-2">
             <Label htmlFor="time">Hora</Label>
-            <Input
-              id="time"
-              type="time"
+            <Select
               value={formData.time}
-              onChange={(e) => setFormData({ ...formData, time: e.target.value })}
-              required
-              data-testid="input-appointment-time"
-            />
+              onValueChange={(value) => setFormData({ ...formData, time: value })}
+            >
+              <SelectTrigger data-testid="select-appointment-time">
+                <SelectValue placeholder="Seleccionar hora" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="07:00">07:00</SelectItem>
+                <SelectItem value="08:00">08:00</SelectItem>
+                <SelectItem value="09:00">09:00</SelectItem>
+                <SelectItem value="10:00">10:00</SelectItem>
+                <SelectItem value="11:00">11:00</SelectItem>
+                <SelectItem value="12:00">12:00</SelectItem>
+                <SelectItem value="13:00">13:00</SelectItem>
+                <SelectItem value="14:00">14:00</SelectItem>
+                <SelectItem value="15:00">15:00</SelectItem>
+                <SelectItem value="16:00">16:00</SelectItem>
+                <SelectItem value="17:00">17:00</SelectItem>
+                <SelectItem value="18:00">18:00</SelectItem>
+                <SelectItem value="19:00">19:00</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="space-y-2">
             <Label htmlFor="price">Precio ($)</Label>
