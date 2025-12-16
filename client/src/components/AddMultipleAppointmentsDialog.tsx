@@ -86,14 +86,11 @@ export default function AddMultipleAppointmentsDialog() {
     return !occupiedTimes.has(time);
   };
 
-  // Common time slots (8am to 6pm)
+  // Time slots (7am to 7pm, 1 hour intervals)
   const generateTimeSlots = (): string[] => {
     const slots: string[] = [];
-    for (let hour = 8; hour <= 18; hour++) {
+    for (let hour = 7; hour <= 19; hour++) {
       slots.push(`${hour.toString().padStart(2, '0')}:00`);
-      if (hour < 18) {
-        slots.push(`${hour.toString().padStart(2, '0')}:30`);
-      }
     }
     return slots;
   };
