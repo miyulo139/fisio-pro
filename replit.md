@@ -58,4 +58,12 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 
 ### External Dependencies
 - **Database**: PostgreSQL (with Drizzle ORM).
-- **Google Calendar API**: Used for automatic appointment synchronization. Requires Google Cloud Console setup for OAuth 2.0 credentials (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`).
+- **Google Calendar API**: Integrated using Replit's Google Calendar connector. Automatically handles OAuth authentication. Features:
+  - Automatic sync: Appointments created in guIA are synced to Google Calendar
+  - Event updates: Changes to appointments are reflected in calendar events
+  - Event deletion: Cancelled/deleted appointments are removed from calendar
+  - Read events: API endpoint to fetch events from Google Calendar
+  - API Endpoints:
+    - `GET /api/google-calendar/status` - Check connection status
+    - `GET /api/google-calendar/events` - List upcoming events
+    - `GET /api/google-calendar/events/range?startDate=&endDate=` - List events in date range

@@ -1,73 +1,12 @@
-import { useState } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { queryClient, apiRequest } from '@/lib/queryClient';
+import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, CheckCircle2, AlertCircle, ExternalLink } from 'lucide-react';
-import { useToast } from "@/hooks/use-toast";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import { Calendar, CheckCircle2, AlertCircle } from 'lucide-react';
 
 export default function GoogleCalendarConnect() {
-  const { toast } = useToast();
-
-  const { data: status, isLoading } = useQuery<{ connected: boolean; hasTokens: boolean }>({
+  const { data: status, isLoading } = useQuery<{ connected: boolean }>({
     queryKey: ['/api/google-calendar/status'],
   });
-
-  const disconnectMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest('POST', '/api/google-calendar/disconnect', {});
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/google-calendar/status'] });
-      toast({
-        title: "Desconectado",
-        description: "Google Calendar ha sido desconectado exitosamente",
-      });
-    },
-    onError: () => {
-      toast({
-        title: "Error",
-        description: "No se pudo desconectar Google Calendar",
-        variant: "destructive",
-      });
-    },
-  });
-
-  const handleConnect = async () => {
-    try {
-      const response = await fetch('/api/auth/google/url');
-      const data = await response.json();
-      
-      if (data.authUrl) {
-        // Open Google auth in a new window
-        window.location.href = data.authUrl;
-      } else {
-        toast({
-          title: "Error",
-          description: "No se pudo obtener la URL de autorización. Verifica que las credenciales de Google estén configuradas.",
-          variant: "destructive",
-        });
-      }
-    } catch (error) {
-      toast({
-        title: "Error",
-        description: "Error al conectar con Google Calendar",
-        variant: "destructive",
-      });
-    }
-  };
 
   if (isLoading) {
     return (
@@ -117,28 +56,12 @@ export default function GoogleCalendarConnect() {
         {!isConnected ? (
           <>
             <p className="text-sm text-muted-foreground">
-              Conecta tu cuenta de Google para que las citas se sincronicen automáticamente con Google Calendar.
+              La conexión con Google Calendar se gestiona automáticamente a través de la integración de Replit.
             </p>
-            <div className="flex flex-wrap gap-3">
-              <Button 
-                onClick={handleConnect}
-                data-testid="button-connect-google-calendar"
-              >
-                <Calendar className="h-4 w-4 mr-2" />
-                Conectar Google Calendar
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => window.open('/GOOGLE_CALENDAR_SETUP.md', '_blank')}
-              >
-                <ExternalLink className="h-4 w-4 mr-2" />
-                Ver Guía de Configuración
-              </Button>
-            </div>
             <div className="bg-muted p-3 rounded-lg">
               <p className="text-xs text-muted-foreground">
-                <strong>Nota:</strong> Necesitarás configurar las credenciales de Google Cloud Console. 
-                Consulta la guía de configuración para más detalles.
+                <strong>Nota:</strong> La integración ya está configurada. Si no ves el estado como "Conectado", 
+                verifica la configuración de la integración de Google Calendar en el panel de Replit.
               </p>
             </div>
           </>
@@ -157,35 +80,11 @@ export default function GoogleCalendarConnect() {
                 <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 mt-0.5" />
                 <span>Se incluyen recordatorios automáticos (30 min y 1 día antes)</span>
               </div>
+              <div className="flex items-start gap-2 text-sm">
+                <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 mt-0.5" />
+                <span>Los eventos de Google Calendar se muestran en el calendario</span>
+              </div>
             </div>
-            <AlertDialog>
-              <AlertDialogTrigger asChild>
-                <Button 
-                  variant="outline"
-                  data-testid="button-disconnect-google-calendar"
-                >
-                  Desconectar Google Calendar
-                </Button>
-              </AlertDialogTrigger>
-              <AlertDialogContent>
-                <AlertDialogHeader>
-                  <AlertDialogTitle>¿Desconectar Google Calendar?</AlertDialogTitle>
-                  <AlertDialogDescription>
-                    Las citas futuras no se sincronizarán automáticamente. 
-                    Los eventos ya creados en Google Calendar permanecerán sin cambios.
-                  </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                  <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                  <AlertDialogAction
-                    onClick={() => disconnectMutation.mutate()}
-                    disabled={disconnectMutation.isPending}
-                  >
-                    {disconnectMutation.isPending ? 'Desconectando...' : 'Desconectar'}
-                  </AlertDialogAction>
-                </AlertDialogFooter>
-              </AlertDialogContent>
-            </AlertDialog>
           </>
         )}
       </CardContent>

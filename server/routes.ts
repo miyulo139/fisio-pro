@@ -9,6 +9,13 @@ import {
   insertPatientFeedbackSchema,
 } from "@shared/schema";
 import { z } from "zod";
+import {
+  syncAppointmentToCalendar,
+  deleteAppointmentFromCalendar,
+  isCalendarConnected,
+  listUpcomingEvents,
+  listEventsInRange,
+} from "./googleCalendar";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // ============ PATIENT ROUTES ============
@@ -147,21 +154,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const appointment = await storage.createAppointment(validatedData);
       
       // Sync to Google Calendar if connected
-      const { syncAppointmentToCalendar } = require('./googleCalendar');
       const patient = await storage.getPatient(appointment.patientId);
       
       if (patient) {
-        const eventId = await syncAppointmentToCalendar(storage, {
+        const eventId = await syncAppointmentToCalendar({
           id: appointment.id,
           patientName: patient.name,
           date: appointment.date,
           time: appointment.time,
-          duration: 60, // 60 minutes default duration
+          duration: 60,
           status: appointment.status,
           googleCalendarEventId: appointment.googleCalendarEventId,
         });
         
-        // Update appointment with Google Calendar event ID
         if (eventId && !appointment.googleCalendarEventId) {
           await storage.updateAppointment(appointment.id, {
             googleCalendarEventId: eventId,
@@ -186,23 +191,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Sync each appointment to Google Calendar if connected (don't fail if sync fails)
       try {
-        const { syncAppointmentToCalendar } = require('./googleCalendar');
-        
         for (const appointment of appointments) {
           const patient = await storage.getPatient(appointment.patientId);
           
           if (patient) {
-            const eventId = await syncAppointmentToCalendar(storage, {
+            const eventId = await syncAppointmentToCalendar({
               id: appointment.id,
               patientName: patient.name,
               date: appointment.date,
               time: appointment.time,
-              duration: 60, // 60 minutes default duration
+              duration: 60,
               status: appointment.status,
               googleCalendarEventId: appointment.googleCalendarEventId,
             });
             
-            // Update appointment with Google Calendar event ID
             if (eventId && !appointment.googleCalendarEventId) {
               await storage.updateAppointment(appointment.id, {
                 googleCalendarEventId: eventId,
@@ -212,7 +214,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       } catch (syncError) {
         console.error('Google Calendar bulk sync failed:', syncError);
-        // Continue anyway - appointments were created successfully
       }
       
       res.status(201).json(appointments);
@@ -237,23 +238,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Sync to Google Calendar if connected (don't fail if sync fails)
       try {
-        const { syncAppointmentToCalendar } = require('./googleCalendar');
         const patient = await storage.getPatient(appointment.patientId);
         
         if (patient && appointment.googleCalendarEventId) {
-          await syncAppointmentToCalendar(storage, {
+          await syncAppointmentToCalendar({
             id: appointment.id,
             patientName: patient.name,
             date: appointment.date,
             time: appointment.time,
-            duration: 60, // 60 minutes default duration
+            duration: 60,
             status: appointment.status,
             googleCalendarEventId: appointment.googleCalendarEventId,
           });
         }
       } catch (syncError) {
         console.error('Google Calendar sync failed:', syncError);
-        // Continue anyway - appointment was updated successfully
       }
       
       res.json(appointment);
@@ -279,8 +278,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Delete from Google Calendar if it was synced
       if (appointment?.googleCalendarEventId) {
-        const { deleteAppointmentFromCalendar } = require('./googleCalendar');
-        await deleteAppointmentFromCalendar(storage, appointment.googleCalendarEventId);
+        await deleteAppointmentFromCalendar(appointment.googleCalendarEventId);
       }
       
       res.status(204).send();
@@ -515,83 +513,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // ============ GOOGLE CALENDAR AUTH ROUTES ============
+  // ============ GOOGLE CALENDAR ROUTES (using Replit integration) ============
   
-  // Get Google Calendar authorization URL
-  app.get("/api/auth/google/url", (req, res) => {
-    try {
-      const { getAuthUrl } = require('./googleCalendar');
-      const authUrl = getAuthUrl();
-      res.json({ authUrl });
-    } catch (error) {
-      console.error('Error generating auth URL:', error);
-      res.status(500).json({ error: "Failed to generate authorization URL" });
-    }
-  });
-
-  // Handle OAuth callback from Google
-  app.get("/api/auth/google/callback", async (req, res) => {
-    try {
-      const { code } = req.query;
-      
-      if (!code || typeof code !== 'string') {
-        return res.status(400).json({ error: "Authorization code is required" });
-      }
-
-      const { getTokensFromCode } = require('./googleCalendar');
-      const tokens = await getTokensFromCode(code);
-
-      // Save tokens to database
-      const existingSettings = await storage.getGoogleCalendarSettings();
-      
-      if (existingSettings) {
-        await storage.updateGoogleCalendarSettings({
-          accessToken: tokens.access_token!,
-          refreshToken: tokens.refresh_token || existingSettings.refreshToken,
-          expiryDate: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
-          scope: tokens.scope || null,
-          tokenType: tokens.token_type || null,
-          isActive: 1,
-        });
-      } else {
-        await storage.saveGoogleCalendarSettings({
-          accessToken: tokens.access_token!,
-          refreshToken: tokens.refresh_token!,
-          expiryDate: tokens.expiry_date ? new Date(tokens.expiry_date) : null,
-          scope: tokens.scope || null,
-          tokenType: tokens.token_type || null,
-          isActive: 1,
-        });
-      }
-
-      // Redirect to success page in frontend
-      res.redirect('/?google_calendar=connected');
-    } catch (error) {
-      console.error('Error handling OAuth callback:', error);
-      res.redirect('/?google_calendar=error');
-    }
-  });
-
   // Check if Google Calendar is connected
   app.get("/api/google-calendar/status", async (req, res) => {
     try {
-      const settings = await storage.getGoogleCalendarSettings();
-      res.json({ 
-        connected: !!settings && settings.isActive === 1,
-        hasTokens: !!settings
-      });
+      const connected = await isCalendarConnected();
+      res.json({ connected });
     } catch (error) {
-      res.status(500).json({ error: "Failed to check Google Calendar status" });
+      console.error('Error checking calendar status:', error);
+      res.json({ connected: false });
     }
   });
 
-  // Disconnect Google Calendar
-  app.post("/api/google-calendar/disconnect", async (req, res) => {
+  // Get upcoming events from Google Calendar
+  app.get("/api/google-calendar/events", async (req, res) => {
     try {
-      await storage.disconnectGoogleCalendar();
-      res.json({ success: true });
+      const connected = await isCalendarConnected();
+      if (!connected) {
+        return res.status(400).json({ error: "Google Calendar not connected" });
+      }
+      
+      const maxResults = parseInt(req.query.maxResults as string) || 50;
+      const events = await listUpcomingEvents(maxResults);
+      
+      res.json(events);
     } catch (error) {
-      res.status(500).json({ error: "Failed to disconnect Google Calendar" });
+      console.error('Error fetching calendar events:', error);
+      res.status(500).json({ error: "Failed to fetch calendar events" });
+    }
+  });
+
+  // Get events in a date range from Google Calendar
+  app.get("/api/google-calendar/events/range", async (req, res) => {
+    try {
+      const connected = await isCalendarConnected();
+      if (!connected) {
+        return res.status(400).json({ error: "Google Calendar not connected" });
+      }
+      
+      const { startDate, endDate } = req.query;
+      if (!startDate || !endDate) {
+        return res.status(400).json({ error: "startDate and endDate are required" });
+      }
+      
+      const events = await listEventsInRange(
+        new Date(startDate as string),
+        new Date(endDate as string)
+      );
+      
+      res.json(events);
+    } catch (error) {
+      console.error('Error fetching calendar events in range:', error);
+      res.status(500).json({ error: "Failed to fetch calendar events" });
     }
   });
 
