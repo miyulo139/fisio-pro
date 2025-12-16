@@ -251,18 +251,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Sync to Google Calendar if connected (don't fail if sync fails)
       try {
-        const patient = await storage.getPatient(appointment.patientId);
-        
-        if (patient && appointment.googleCalendarEventId) {
-          await syncAppointmentToCalendar({
-            id: appointment.id,
-            patientName: patient.name,
-            date: appointment.date,
-            time: appointment.time,
-            duration: 60,
-            status: appointment.status,
-            googleCalendarEventId: appointment.googleCalendarEventId,
+        // If appointment is cancelled, DELETE from Google Calendar instead of updating
+        if (appointment.status === 'cancelled' && appointment.googleCalendarEventId) {
+          console.log(`Appointment ${appointment.id} cancelled - deleting from Google Calendar`);
+          await deleteAppointmentFromCalendar(appointment.googleCalendarEventId);
+          // Clear the Google Calendar event ID since it's been deleted
+          await storage.updateAppointment(appointment.id, {
+            googleCalendarEventId: null,
           });
+        } else if (appointment.googleCalendarEventId) {
+          // For other status changes, just update the calendar event
+          const patient = await storage.getPatient(appointment.patientId);
+          if (patient) {
+            await syncAppointmentToCalendar({
+              id: appointment.id,
+              patientName: patient.name,
+              date: appointment.date,
+              time: appointment.time,
+              duration: 60,
+              status: appointment.status,
+              googleCalendarEventId: appointment.googleCalendarEventId,
+            });
+          }
         }
       } catch (syncError) {
         console.error('Google Calendar sync failed:', syncError);
