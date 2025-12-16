@@ -20,8 +20,10 @@ export default function AddAppointmentDialog() {
   });
   const { toast } = useToast();
 
-  const { data: patients = [] } = useQuery<Patient[]>({
+  const { data: patients = [], isLoading: patientsLoading } = useQuery<Patient[]>({
     queryKey: ['/api/patients'],
+    enabled: open,
+    staleTime: 0,
   });
 
   const createAppointmentMutation = useMutation({
@@ -88,14 +90,20 @@ export default function AddAppointmentDialog() {
               onValueChange={(value) => setFormData({ ...formData, patientId: value })}
             >
               <SelectTrigger data-testid="select-patient">
-                <SelectValue placeholder="Seleccionar paciente" />
+                <SelectValue placeholder={patientsLoading ? "Cargando..." : "Seleccionar paciente"} />
               </SelectTrigger>
               <SelectContent>
-                {patients.map(patient => (
-                  <SelectItem key={patient.id} value={patient.id}>
-                    {patient.name}
-                  </SelectItem>
-                ))}
+                {patientsLoading ? (
+                  <div className="p-2 text-sm text-muted-foreground">Cargando pacientes...</div>
+                ) : patients.length === 0 ? (
+                  <div className="p-2 text-sm text-muted-foreground">No hay pacientes registrados</div>
+                ) : (
+                  patients.map(patient => (
+                    <SelectItem key={patient.id} value={patient.id}>
+                      {patient.name}
+                    </SelectItem>
+                  ))
+                )}
               </SelectContent>
             </Select>
           </div>
