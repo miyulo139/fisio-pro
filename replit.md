@@ -59,11 +59,18 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 ### External Dependencies
 - **Database**: PostgreSQL (with Drizzle ORM).
 - **Google Calendar API**: Integrated using Replit's Google Calendar connector. Automatically handles OAuth authentication. Features:
-  - Automatic sync: Appointments created in guIA are synced to Google Calendar
+  - **Bidirectional sync**: Appointments sync both ways between guIA and Google Calendar
+  - **Real-time sync (webhooks)**: When app is deployed, enables instant sync via Google Calendar push notifications
+  - **Polling fallback**: If webhooks not available, syncs every 2 minutes
   - Event updates: Changes to appointments are reflected in calendar events
-  - Event deletion: Cancelled/deleted appointments are removed from calendar
-  - Read events: API endpoint to fetch events from Google Calendar
+  - Event deletion: Cancelled/deleted appointments are removed from calendar (and vice versa)
+  - Safety checks: Prevents mass deletion if API returns empty results
   - API Endpoints:
     - `GET /api/google-calendar/status` - Check connection status
     - `GET /api/google-calendar/events` - List upcoming events
     - `GET /api/google-calendar/events/range?startDate=&endDate=` - List events in date range
+    - `POST /api/google-calendar/sync` - Trigger manual sync
+    - `GET /api/google-calendar/sync-status` - Get sync status and webhook info
+    - `POST /api/google-calendar/webhook` - Receive Google Calendar notifications (webhook endpoint)
+    - `POST /api/google-calendar/webhook/setup` - Enable real-time sync (requires deployed app)
+    - `DELETE /api/google-calendar/webhook` - Disable real-time sync
