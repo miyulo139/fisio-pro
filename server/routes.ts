@@ -16,12 +16,19 @@ import {
   listUpcomingEvents,
   listEventsInRange,
   getAllCalendarEventIds,
+  setupCalendarWatch,
+  stopCalendarWatch,
+  getCurrentWatch,
+  renewCalendarWatch,
   type CalendarSyncResult,
+  type WatchResponse,
 } from "./googleCalendar";
 
 // Track sync state
 let lastSyncTime: Date | null = null;
 let syncInProgress = false;
+let webhookEnabled = false;
+let watchRenewalInterval: NodeJS.Timeout | null = null;
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // ============ PATIENT ROUTES ============
@@ -590,13 +597,137 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google-calendar/sync-status", async (req, res) => {
     try {
       const connected = await isCalendarConnected();
+      const currentWatch = getCurrentWatch();
       res.json({ 
         connected,
         lastSyncTime: lastSyncTime?.toISOString() || null,
-        syncInProgress
+        syncInProgress,
+        webhookEnabled,
+        webhookExpiration: currentWatch?.expiration ? new Date(parseInt(currentWatch.expiration)).toISOString() : null
       });
     } catch (error) {
-      res.json({ connected: false, lastSyncTime: null, syncInProgress: false });
+      res.json({ connected: false, lastSyncTime: null, syncInProgress: false, webhookEnabled: false });
+    }
+  });
+
+  // ============ WEBHOOK ENDPOINTS ============
+
+  // Webhook endpoint to receive Google Calendar notifications
+  app.post("/api/google-calendar/webhook", async (req, res) => {
+    try {
+      // Google sends a sync message first, then resource changes
+      const channelId = req.headers['x-goog-channel-id'] as string;
+      const resourceState = req.headers['x-goog-resource-state'] as string;
+      const resourceId = req.headers['x-goog-resource-id'] as string;
+      
+      console.log(`Webhook received: state=${resourceState}, channel=${channelId}, resource=${resourceId}`);
+      
+      // Respond immediately to acknowledge receipt
+      res.status(200).send('OK');
+      
+      // Process the notification asynchronously
+      if (resourceState === 'sync') {
+        // Initial sync verification - no action needed
+        console.log('Webhook sync verification received');
+      } else if (resourceState === 'exists' || resourceState === 'update') {
+        // Calendar was modified - trigger sync
+        console.log('Calendar change detected via webhook, triggering sync...');
+        setTimeout(async () => {
+          try {
+            const result = await performBidirectionalSync();
+            if (result.deletedFromLocal.length > 0) {
+              console.log(`Webhook sync: ${result.deletedFromLocal.length} appointments removed`);
+            }
+          } catch (err) {
+            console.error('Webhook sync error:', err);
+          }
+        }, 1000); // Small delay to ensure Google has committed the change
+      }
+    } catch (error) {
+      console.error('Webhook processing error:', error);
+      res.status(200).send('OK'); // Always respond OK to prevent retries
+    }
+  });
+
+  // Setup webhook for real-time sync
+  app.post("/api/google-calendar/webhook/setup", async (req, res) => {
+    try {
+      const connected = await isCalendarConnected();
+      if (!connected) {
+        return res.status(400).json({ error: "Google Calendar not connected" });
+      }
+
+      // Get the public URL for webhook
+      // In production, use REPLIT_DEV_DOMAIN or the deployed URL
+      let webhookUrl = req.body.webhookUrl;
+      
+      if (!webhookUrl) {
+        // Try to construct from environment or request
+        const host = req.headers.host;
+        const protocol = req.headers['x-forwarded-proto'] || 'https';
+        
+        if (host && host.includes('.replit.app') || host?.includes('.repl.co')) {
+          webhookUrl = `${protocol}://${host}/api/google-calendar/webhook`;
+        } else {
+          return res.status(400).json({ 
+            error: "Public URL required for webhooks. Please deploy the app first or provide webhookUrl.",
+            hint: "Deploy the app to get a public .replit.app URL"
+          });
+        }
+      }
+
+      console.log(`Setting up webhook at: ${webhookUrl}`);
+      
+      const watch = await setupCalendarWatch(webhookUrl);
+      
+      if (watch) {
+        webhookEnabled = true;
+        
+        // Setup renewal before expiration (renew 1 hour before expiry)
+        if (watchRenewalInterval) {
+          clearInterval(watchRenewalInterval);
+        }
+        
+        const expirationMs = parseInt(watch.expiration);
+        const renewalTime = expirationMs - Date.now() - (60 * 60 * 1000); // 1 hour before expiry
+        
+        if (renewalTime > 0) {
+          watchRenewalInterval = setTimeout(async () => {
+            console.log('Renewing calendar watch...');
+            await renewCalendarWatch(webhookUrl);
+          }, renewalTime);
+        }
+        
+        res.json({ 
+          success: true, 
+          webhookUrl,
+          expiration: new Date(expirationMs).toISOString(),
+          message: 'Real-time sync enabled'
+        });
+      } else {
+        res.status(500).json({ error: "Failed to setup webhook" });
+      }
+    } catch (error: any) {
+      console.error('Webhook setup error:', error);
+      res.status(500).json({ error: error.message || "Failed to setup webhook" });
+    }
+  });
+
+  // Stop webhook
+  app.delete("/api/google-calendar/webhook", async (req, res) => {
+    try {
+      const stopped = await stopCalendarWatch();
+      webhookEnabled = false;
+      
+      if (watchRenewalInterval) {
+        clearTimeout(watchRenewalInterval);
+        watchRenewalInterval = null;
+      }
+      
+      res.json({ success: stopped, message: 'Webhook disabled, falling back to polling' });
+    } catch (error) {
+      console.error('Webhook stop error:', error);
+      res.status(500).json({ error: "Failed to stop webhook" });
     }
   });
 

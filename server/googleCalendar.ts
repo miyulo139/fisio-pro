@@ -352,3 +352,95 @@ export async function checkEventExists(eventId: string): Promise<boolean> {
     return true;
   }
 }
+
+// ============ WEBHOOK FUNCTIONS ============
+
+export interface WatchResponse {
+  id: string;
+  resourceId: string;
+  resourceUri: string;
+  expiration: string;
+}
+
+let currentWatch: WatchResponse | null = null;
+
+export function getCurrentWatch(): WatchResponse | null {
+  return currentWatch;
+}
+
+export function setCurrentWatch(watch: WatchResponse | null): void {
+  currentWatch = watch;
+}
+
+export async function setupCalendarWatch(webhookUrl: string): Promise<WatchResponse | null> {
+  try {
+    const connected = await isCalendarConnected();
+    if (!connected) {
+      console.log('Google Calendar not connected, cannot setup watch');
+      return null;
+    }
+
+    const calendar = await getGoogleCalendarClient();
+    
+    // Generate unique channel ID
+    const channelId = `guia-calendar-${Date.now()}`;
+    
+    const response = await calendar.events.watch({
+      calendarId: 'primary',
+      requestBody: {
+        id: channelId,
+        type: 'web_hook',
+        address: webhookUrl,
+        params: {
+          ttl: '604800', // 7 days in seconds
+        },
+      },
+    });
+
+    if (response.data.id && response.data.resourceId) {
+      currentWatch = {
+        id: response.data.id,
+        resourceId: response.data.resourceId,
+        resourceUri: response.data.resourceUri || '',
+        expiration: response.data.expiration || '',
+      };
+      
+      console.log(`Calendar watch created: ${channelId}, expires: ${new Date(parseInt(currentWatch.expiration)).toISOString()}`);
+      return currentWatch;
+    }
+    
+    return null;
+  } catch (error: any) {
+    console.error('Error setting up calendar watch:', error?.message || error);
+    return null;
+  }
+}
+
+export async function stopCalendarWatch(): Promise<boolean> {
+  try {
+    if (!currentWatch) {
+      return true;
+    }
+
+    const calendar = await getGoogleCalendarClient();
+    
+    await calendar.channels.stop({
+      requestBody: {
+        id: currentWatch.id,
+        resourceId: currentWatch.resourceId,
+      },
+    });
+
+    console.log(`Calendar watch stopped: ${currentWatch.id}`);
+    currentWatch = null;
+    return true;
+  } catch (error: any) {
+    console.error('Error stopping calendar watch:', error?.message || error);
+    return false;
+  }
+}
+
+export async function renewCalendarWatch(webhookUrl: string): Promise<WatchResponse | null> {
+  await stopCalendarWatch();
+  return await setupCalendarWatch(webhookUrl);
+}

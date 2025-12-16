@@ -3,13 +3,15 @@ import { queryClient, apiRequest } from '@/lib/queryClient';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Calendar, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { Calendar, CheckCircle2, AlertCircle, RefreshCw, Zap, Clock } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
 interface SyncStatus {
   connected: boolean;
   lastSyncTime: string | null;
   syncInProgress: boolean;
+  webhookEnabled: boolean;
+  webhookExpiration: string | null;
 }
 
 interface SyncResult {
@@ -62,6 +64,56 @@ export default function GoogleCalendarConnect() {
     },
   });
 
+  const enableWebhookMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('POST', '/api/google-calendar/webhook/setup');
+      return response.json();
+    },
+    onSuccess: (data) => {
+      refetchSyncStatus();
+      if (data.success) {
+        toast({
+          title: "Sincronización en tiempo real activada",
+          description: "Los cambios en Google Calendar se reflejarán instantáneamente",
+        });
+      } else {
+        toast({
+          title: "Error",
+          description: data.error || "No se pudo activar la sincronización en tiempo real",
+          variant: "destructive",
+        });
+      }
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Error al activar webhook",
+        description: error?.message || "La app debe estar publicada para usar sincronización en tiempo real",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const disableWebhookMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest('DELETE', '/api/google-calendar/webhook');
+      return response.json();
+    },
+    onSuccess: () => {
+      refetchSyncStatus();
+      toast({
+        title: "Sincronización en tiempo real desactivada",
+        description: "Volviendo a sincronización cada 2 minutos",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "No se pudo desactivar la sincronización en tiempo real",
+        variant: "destructive",
+      });
+    },
+  });
+
   const formatLastSync = (isoString: string | null) => {
     if (!isoString) return 'Nunca';
     const date = new Date(isoString);
@@ -100,7 +152,10 @@ export default function GoogleCalendarConnect() {
             <div>
               <CardTitle>Sincronización con Google Calendar</CardTitle>
               <CardDescription className="mt-1">
-                Sincronización automática bidireccional cada 2 minutos
+                {syncStatus?.webhookEnabled 
+                  ? 'Sincronización en tiempo real activada'
+                  : 'Sincronización automática bidireccional cada 2 minutos'
+                }
               </CardDescription>
             </div>
           </div>
@@ -152,6 +207,52 @@ export default function GoogleCalendarConnect() {
                 {formatLastSync(syncStatus?.lastSyncTime || null)}
               </span>
             </div>
+            
+            {/* Webhook status and controls */}
+            <div className="flex items-center justify-between bg-muted/50 p-3 rounded-lg border">
+              <div className="flex items-center gap-2">
+                {syncStatus?.webhookEnabled ? (
+                  <>
+                    <Zap className="h-4 w-4 text-yellow-500" />
+                    <div>
+                      <span className="text-sm font-medium">Tiempo real</span>
+                      <p className="text-xs text-muted-foreground">Cambios instantáneos</p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <Clock className="h-4 w-4 text-muted-foreground" />
+                    <div>
+                      <span className="text-sm font-medium">Polling</span>
+                      <p className="text-xs text-muted-foreground">Cada 2 minutos</p>
+                    </div>
+                  </>
+                )}
+              </div>
+              {syncStatus?.webhookEnabled ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => disableWebhookMutation.mutate()}
+                  disabled={disableWebhookMutation.isPending}
+                  data-testid="button-disable-webhook"
+                >
+                  Desactivar tiempo real
+                </Button>
+              ) : (
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => enableWebhookMutation.mutate()}
+                  disabled={enableWebhookMutation.isPending}
+                  data-testid="button-enable-webhook"
+                >
+                  <Zap className="h-4 w-4 mr-1" />
+                  {enableWebhookMutation.isPending ? 'Activando...' : 'Activar tiempo real'}
+                </Button>
+              )}
+            </div>
+
             <div className="space-y-2">
               <div className="flex items-start gap-2 text-sm">
                 <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 mt-0.5" />
