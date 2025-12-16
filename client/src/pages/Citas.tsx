@@ -95,11 +95,17 @@ export default function Citas() {
     };
   });
 
+  // Helper to format date as YYYY-MM-DD in local timezone
+  const formatDateLocal = (date: Date): string => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
   // Calculate appointments by date for calendar
   const appointmentsByDate = appointmentsWithPatients.reduce((acc, apt) => {
-    const date = new Date(apt.date);
-    const dateStr = date.toISOString().split('T')[0];
-    acc[dateStr] = (acc[dateStr] || 0) + 1;
+    acc[apt.date] = (acc[apt.date] || 0) + 1;
     return acc;
   }, {} as Record<string, number>);
 
@@ -110,11 +116,9 @@ export default function Citas() {
   const hasDateRangeFilter = filterDateFrom || filterDateTo;
   
   if (!hasDateRangeFilter) {
-    // Filter by selected date from calendar
-    filteredAppointments = filteredAppointments.filter(apt => {
-      const aptDate = new Date(apt.date);
-      return aptDate.toDateString() === selectedDate.toDateString();
-    });
+    // Filter by selected date from calendar - compare as strings to avoid timezone issues
+    const selectedDateStr = formatDateLocal(selectedDate);
+    filteredAppointments = filteredAppointments.filter(apt => apt.date === selectedDateStr);
   } else {
     // Apply date range filters
     if (filterDateFrom) {
