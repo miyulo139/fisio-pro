@@ -35,7 +35,7 @@ export default function Estadisticas() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="p-8 space-y-6">
       <div>
         <h1 className="text-3xl font-semibold">Estadísticas del Mes</h1>
         <p className="text-muted-foreground mt-1">Análisis detallado de tu práctica - Octubre 2025 (hasta hoy 12 Oct)</p>
