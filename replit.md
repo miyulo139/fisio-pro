@@ -49,12 +49,25 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 - **Exercise Library**: Catalog of therapeutic exercises, filters by category, search, multi-selection, assignment to patients. Categories: Cervical, Lumbar, Knee, Ankle, Shoulder. Difficulty levels: Easy, Moderate, Advanced.
 - **Patient Portal**: Exclusive view for patients to access assigned exercises with custom images, track progress, and mark completed exercises. Includes 6 custom exercise images.
 
+- **WhatsApp Chatbot**: AI-powered chatbot for patient communication via WhatsApp (Twilio integration).
+  - Natural language processing with OpenAI (gpt-5-mini for chat, gpt-4o-mini-transcribe for audio)
+  - Intent classification: schedule, reschedule, cancel, payment, faq, greeting, unknown
+  - Audio transcription: Patients can send voice messages
+  - Image support: Patients can send photos (payment receipts, prescriptions)
+  - FAQ-powered responses: Customizable knowledge base for common questions
+  - Cancellation policy tracking: After 2 cancellations/reschedules, subsequent ones deduct from session pack
+  - Session packs: 10 sessions for S/1,500 (individual session S/150)
+  - Personality: Acts as "guIA", a warm human-like receptionist (uses tuteo, natural expressions)
+  - Working hours: Mon-Sat, 7:00 AM - 7:00 PM (Peru timezone UTC-5)
+- **Configuración page**: Admin panel for FAQ management (CRUD, toggle active/inactive, categories)
+- **WhatsApp page**: View all patient conversations, read message history, send manual replies
+
 #### System Design Choices
 - **Backend Architecture**: PostgreSQL with Drizzle ORM.
-- **Database Schema**: Six main tables: `patients`, `appointments`, `exercises`, `patient_exercises`, `patient_feedback`, `google_calendar_settings`.
-- **API Endpoints**: Comprehensive RESTful API for CRUD operations on patients, appointments, exercises, patient-exercise assignments, patient feedback. Dedicated endpoints for dashboard statistics, feedback statistics, and Google Calendar OAuth.
+- **Database Schema**: Ten main tables: `patients`, `appointments`, `exercises`, `patient_exercises`, `patient_feedback`, `google_calendar_settings`, `session_packs`, `faqs`, `whatsapp_conversations`, `whatsapp_messages`.
+- **API Endpoints**: Comprehensive RESTful API for CRUD operations on patients, appointments, exercises, patient-exercise assignments, patient feedback, FAQs, session packs, and WhatsApp conversations. Dedicated endpoints for dashboard statistics, feedback statistics, Google Calendar OAuth, and Twilio WhatsApp webhook.
 - **Frontend-Backend Integration**: TanStack Query for data fetching with automatic caching. Optimized mutations for patient details (e.g., `updateNotesMutation` invalidates only patient history, `updatePaymentMutation` invalidates patient history and dashboard). Zod for validation on both frontend and backend.
-- **Data Seeding**: Includes example data: 12 patients, multiple appointments, categorized exercises, patient feedback.
+- **Data Seeding**: Includes example data: 12 patients, multiple appointments, categorized exercises, patient feedback, 6 default FAQs.
 
 ### External Dependencies
 - **Database**: PostgreSQL (with Drizzle ORM).
@@ -74,3 +87,26 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
     - `POST /api/google-calendar/webhook` - Receive Google Calendar notifications (webhook endpoint)
     - `POST /api/google-calendar/webhook/setup` - Enable real-time sync (requires deployed app)
     - `DELETE /api/google-calendar/webhook` - Disable real-time sync
+- **Twilio WhatsApp API**: Integrated using Replit's Twilio connector. Features:
+  - Inbound message webhook (`POST /api/whatsapp/webhook`)
+  - AI-powered auto-responses using OpenAI
+  - Audio transcription for voice messages
+  - API Endpoints:
+    - `GET /api/whatsapp/status` - Check Twilio connection status
+    - `GET /api/whatsapp/conversations` - List all conversations
+    - `GET /api/whatsapp/conversations/:id/messages` - Get messages for a conversation
+    - `POST /api/whatsapp/send` - Send manual message from admin
+    - `POST /api/whatsapp/webhook` - Twilio inbound message webhook
+    - `POST /api/whatsapp/status-callback` - Twilio message status callback
+  - FAQ Endpoints:
+    - `GET /api/faqs` - List all FAQs
+    - `POST /api/faqs` - Create FAQ
+    - `PATCH /api/faqs/:id` - Update FAQ
+    - `DELETE /api/faqs/:id` - Delete FAQ
+  - Session Pack Endpoints:
+    - `GET /api/session-packs/:patientId` - Get packs for patient
+    - `POST /api/session-packs` - Create session pack
+    - `PATCH /api/session-packs/:id` - Update session pack
+- **OpenAI API**: Used via Replit AI Integrations (no separate API key needed). Models:
+  - `gpt-5-mini` - Chat responses and intent classification
+  - `gpt-4o-mini-transcribe` - Audio transcription

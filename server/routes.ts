@@ -11,8 +11,9 @@ import {
   insertSessionPackSchema,
 } from "@shared/schema";
 import { z } from "zod";
-import { sendWhatsAppMessage, isTwilioConnected } from "./twilioClient";
+import { sendWhatsAppMessage, isTwilioConnected, getTwilioClient } from "./twilioClient";
 import { classifyIntent, generateResponse, transcribeAudio } from "./whatsappAI";
+import twilio from "twilio";
 import {
   syncAppointmentToCalendar,
   deleteAppointmentFromCalendar,
@@ -1072,8 +1073,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const intent = await classifyIntent(messageContent, context);
 
-      // Update conversation intent
-      await storage.updateWhatsappConversation(conversation.id, { intent });
+      // Update conversation intent and track cancellation/reschedule counters
+      const updates: Record<string, any> = { intent };
+      if (intent === 'cancel') {
+        updates.cancellationCount = conversation.cancellationCount + 1;
+      } else if (intent === 'reschedule') {
+        updates.rescheduleCount = conversation.rescheduleCount + 1;
+      }
+      await storage.updateWhatsappConversation(conversation.id, updates);
 
       // Generate AI response
       const aiResponse = await generateResponse(
