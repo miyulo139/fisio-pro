@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, decimal, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, timestamp, decimal, pgEnum, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+
+export * from "./models/chat";
 
 // Users table (for future authentication)
 export const users = pgTable("users", {
@@ -144,3 +146,92 @@ export const insertGoogleCalendarSettingsSchema = createInsertSchema(googleCalen
 
 export type InsertGoogleCalendarSettings = z.infer<typeof insertGoogleCalendarSettingsSchema>;
 export type GoogleCalendarSettings = typeof googleCalendarSettings.$inferSelect;
+
+// Session Packs table - tracks packs of sessions purchased by patients
+export const sessionPacks = pgTable("session_packs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientId: varchar("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  totalSessions: integer("total_sessions").notNull().default(10),
+  usedSessions: integer("used_sessions").notNull().default(0),
+  cancelledSessions: integer("cancelled_sessions").notNull().default(0),
+  pricePerSession: decimal("price_per_session", { precision: 10, scale: 2 }).notNull().default("150.00"),
+  totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull().default("1500.00"),
+  status: text("status").notNull().default("active"), // active, completed, expired
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertSessionPackSchema = createInsertSchema(sessionPacks).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  pricePerSession: z.string().or(z.number().transform(n => n.toString())).optional(),
+  totalPrice: z.string().or(z.number().transform(n => n.toString())).optional(),
+});
+
+export type InsertSessionPack = z.infer<typeof insertSessionPackSchema>;
+export type SessionPack = typeof sessionPacks.$inferSelect;
+
+// FAQs table - customizable frequently asked questions
+export const faqs = pgTable("faqs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  question: text("question").notNull(),
+  answer: text("answer").notNull(),
+  category: text("category").notNull().default("General"), // Precios, Servicios, Horarios, General
+  isActive: integer("is_active").notNull().default(1),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertFaqSchema = createInsertSchema(faqs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertFaq = z.infer<typeof insertFaqSchema>;
+export type Faq = typeof faqs.$inferSelect;
+
+// WhatsApp message direction enum
+export const messageDirectionEnum = pgEnum("message_direction", ["inbound", "outbound"]);
+
+// WhatsApp Conversations table
+export const whatsappConversations = pgTable("whatsapp_conversations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientId: varchar("patient_id").references(() => patients.id, { onDelete: "set null" }),
+  whatsappNumber: text("whatsapp_number").notNull(),
+  patientName: text("patient_name"),
+  lastMessage: text("last_message"),
+  lastMessageAt: timestamp("last_message_at").defaultNow(),
+  intent: text("intent"), // schedule, reschedule, cancel, payment, faq, unknown
+  status: text("status").notNull().default("active"), // active, resolved, waiting
+  cancellationCount: integer("cancellation_count").notNull().default(0),
+  rescheduleCount: integer("reschedule_count").notNull().default(0),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertWhatsappConversationSchema = createInsertSchema(whatsappConversations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertWhatsappConversation = z.infer<typeof insertWhatsappConversationSchema>;
+export type WhatsappConversation = typeof whatsappConversations.$inferSelect;
+
+// WhatsApp Messages table
+export const whatsappMessages = pgTable("whatsapp_messages", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  conversationId: varchar("conversation_id").notNull().references(() => whatsappConversations.id, { onDelete: "cascade" }),
+  direction: messageDirectionEnum("direction").notNull(),
+  content: text("content").notNull(),
+  mediaUrl: text("media_url"),
+  mediaType: text("media_type"), // image, audio, document
+  twilioSid: text("twilio_sid"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertWhatsappMessageSchema = createInsertSchema(whatsappMessages).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertWhatsappMessage = z.infer<typeof insertWhatsappMessageSchema>;
+export type WhatsappMessage = typeof whatsappMessages.$inferSelect;

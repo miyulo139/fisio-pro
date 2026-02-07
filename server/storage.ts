@@ -14,6 +14,14 @@ import {
   type InsertPatientFeedback,
   type GoogleCalendarSettings,
   type InsertGoogleCalendarSettings,
+  type Faq,
+  type InsertFaq,
+  type SessionPack,
+  type InsertSessionPack,
+  type WhatsappConversation,
+  type InsertWhatsappConversation,
+  type WhatsappMessage,
+  type InsertWhatsappMessage,
   users,
   patients,
   appointments,
@@ -21,6 +29,10 @@ import {
   patientExercises,
   patientFeedback,
   googleCalendarSettings,
+  faqs,
+  sessionPacks,
+  whatsappConversations,
+  whatsappMessages,
 } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 
@@ -71,6 +83,33 @@ export interface IStorage {
   saveGoogleCalendarSettings(settings: InsertGoogleCalendarSettings): Promise<GoogleCalendarSettings>;
   updateGoogleCalendarSettings(settings: Partial<InsertGoogleCalendarSettings>): Promise<GoogleCalendarSettings | undefined>;
   disconnectGoogleCalendar(): Promise<boolean>;
+
+  // FAQ methods
+  getAllFaqs(): Promise<Faq[]>;
+  getFaq(id: string): Promise<Faq | undefined>;
+  createFaq(faq: InsertFaq): Promise<Faq>;
+  updateFaq(id: string, faq: Partial<InsertFaq>): Promise<Faq | undefined>;
+  deleteFaq(id: string): Promise<boolean>;
+
+  // Session Pack methods
+  getSessionPacksByPatient(patientId: string): Promise<SessionPack[]>;
+  getActiveSessionPack(patientId: string): Promise<SessionPack | undefined>;
+  createSessionPack(pack: InsertSessionPack): Promise<SessionPack>;
+  updateSessionPack(id: string, pack: Partial<InsertSessionPack>): Promise<SessionPack | undefined>;
+
+  // WhatsApp Conversation methods
+  getAllWhatsappConversations(): Promise<WhatsappConversation[]>;
+  getWhatsappConversation(id: string): Promise<WhatsappConversation | undefined>;
+  getWhatsappConversationByNumber(whatsappNumber: string): Promise<WhatsappConversation | undefined>;
+  createWhatsappConversation(conversation: InsertWhatsappConversation): Promise<WhatsappConversation>;
+  updateWhatsappConversation(id: string, conversation: Partial<InsertWhatsappConversation>): Promise<WhatsappConversation | undefined>;
+
+  // WhatsApp Message methods
+  getWhatsappMessages(conversationId: string): Promise<WhatsappMessage[]>;
+  createWhatsappMessage(message: InsertWhatsappMessage): Promise<WhatsappMessage>;
+
+  // Patient lookup by phone
+  getPatientByPhone(phone: string): Promise<Patient | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -293,6 +332,108 @@ export class DatabaseStorage implements IStorage {
       .where(eq(googleCalendarSettings.id, existing.id));
     
     return true;
+  }
+
+  // FAQ methods
+  async getAllFaqs(): Promise<Faq[]> {
+    return await db.select().from(faqs).orderBy(faqs.sortOrder, faqs.category);
+  }
+
+  async getFaq(id: string): Promise<Faq | undefined> {
+    const result = await db.select().from(faqs).where(eq(faqs.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createFaq(faq: InsertFaq): Promise<Faq> {
+    const result = await db.insert(faqs).values(faq).returning();
+    return result[0];
+  }
+
+  async updateFaq(id: string, faq: Partial<InsertFaq>): Promise<Faq | undefined> {
+    const result = await db.update(faqs).set(faq).where(eq(faqs.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteFaq(id: string): Promise<boolean> {
+    const result = await db.delete(faqs).where(eq(faqs.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Session Pack methods
+  async getSessionPacksByPatient(patientId: string): Promise<SessionPack[]> {
+    return await db.select().from(sessionPacks)
+      .where(eq(sessionPacks.patientId, patientId))
+      .orderBy(desc(sessionPacks.createdAt));
+  }
+
+  async getActiveSessionPack(patientId: string): Promise<SessionPack | undefined> {
+    const result = await db.select().from(sessionPacks)
+      .where(and(eq(sessionPacks.patientId, patientId), eq(sessionPacks.status, 'active')))
+      .limit(1);
+    return result[0];
+  }
+
+  async createSessionPack(pack: InsertSessionPack): Promise<SessionPack> {
+    const result = await db.insert(sessionPacks).values(pack).returning();
+    return result[0];
+  }
+
+  async updateSessionPack(id: string, pack: Partial<InsertSessionPack>): Promise<SessionPack | undefined> {
+    const result = await db.update(sessionPacks).set(pack).where(eq(sessionPacks.id, id)).returning();
+    return result[0];
+  }
+
+  // WhatsApp Conversation methods
+  async getAllWhatsappConversations(): Promise<WhatsappConversation[]> {
+    return await db.select().from(whatsappConversations)
+      .orderBy(desc(whatsappConversations.lastMessageAt));
+  }
+
+  async getWhatsappConversation(id: string): Promise<WhatsappConversation | undefined> {
+    const result = await db.select().from(whatsappConversations)
+      .where(eq(whatsappConversations.id, id)).limit(1);
+    return result[0];
+  }
+
+  async getWhatsappConversationByNumber(whatsappNumber: string): Promise<WhatsappConversation | undefined> {
+    const result = await db.select().from(whatsappConversations)
+      .where(eq(whatsappConversations.whatsappNumber, whatsappNumber))
+      .orderBy(desc(whatsappConversations.createdAt))
+      .limit(1);
+    return result[0];
+  }
+
+  async createWhatsappConversation(conversation: InsertWhatsappConversation): Promise<WhatsappConversation> {
+    const result = await db.insert(whatsappConversations).values(conversation).returning();
+    return result[0];
+  }
+
+  async updateWhatsappConversation(id: string, conversation: Partial<InsertWhatsappConversation>): Promise<WhatsappConversation | undefined> {
+    const result = await db.update(whatsappConversations)
+      .set(conversation)
+      .where(eq(whatsappConversations.id, id))
+      .returning();
+    return result[0];
+  }
+
+  // WhatsApp Message methods
+  async getWhatsappMessages(conversationId: string): Promise<WhatsappMessage[]> {
+    return await db.select().from(whatsappMessages)
+      .where(eq(whatsappMessages.conversationId, conversationId))
+      .orderBy(whatsappMessages.createdAt);
+  }
+
+  async createWhatsappMessage(message: InsertWhatsappMessage): Promise<WhatsappMessage> {
+    const result = await db.insert(whatsappMessages).values(message).returning();
+    return result[0];
+  }
+
+  // Patient lookup by phone
+  async getPatientByPhone(phone: string): Promise<Patient | undefined> {
+    const cleanPhone = phone.replace(/\D/g, '');
+    const result = await db.select().from(patients)
+      .where(sql`REPLACE(REPLACE(REPLACE(${patients.phone}, '+', ''), '-', ''), ' ', '') LIKE ${'%' + cleanPhone.slice(-9)}`);
+    return result[0];
   }
 }
 
