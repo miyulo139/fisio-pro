@@ -12,6 +12,8 @@ import PatientDetail from "@/pages/PatientDetail";
 import Citas from "@/pages/Citas";
 import Ejercicios from "@/pages/Ejercicios";
 import Estadisticas from "@/pages/Estadisticas";
+import WhatsApp from "@/pages/WhatsApp";
+import Configuracion from "@/pages/Configuracion";
 import PortalPaciente from "@/pages/PortalPaciente";
 import NotFound from "@/pages/not-found";
 
@@ -24,6 +26,8 @@ function Router() {
       <Route path="/citas" component={Citas} />
       <Route path="/ejercicios" component={Ejercicios} />
       <Route path="/estadisticas" component={Estadisticas} />
+      <Route path="/whatsapp" component={WhatsApp} />
+      <Route path="/configuracion" component={Configuracion} />
       <Route path="/portal-paciente" component={PortalPaciente} />
       <Route component={NotFound} />
     </Switch>

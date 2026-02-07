@@ -7,8 +7,12 @@ import {
   insertExerciseSchema,
   insertPatientExerciseSchema,
   insertPatientFeedbackSchema,
+  insertFaqSchema,
+  insertSessionPackSchema,
 } from "@shared/schema";
 import { z } from "zod";
+import { sendWhatsAppMessage, isTwilioConnected } from "./twilioClient";
+import { classifyIntent, generateResponse, transcribeAudio } from "./whatsappAI";
 import {
   syncAppointmentToCalendar,
   deleteAppointmentFromCalendar,
@@ -852,6 +856,266 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error('Initial sync error:', error);
     }
   }, 10000);
+
+  // ============ FAQ ROUTES ============
+
+  app.get("/api/faqs", async (req, res) => {
+    try {
+      const allFaqs = await storage.getAllFaqs();
+      res.json(allFaqs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch FAQs" });
+    }
+  });
+
+  app.post("/api/faqs", async (req, res) => {
+    try {
+      const parsed = insertFaqSchema.parse(req.body);
+      const faq = await storage.createFaq(parsed);
+      res.status(201).json(faq);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create FAQ" });
+    }
+  });
+
+  app.patch("/api/faqs/:id", async (req, res) => {
+    try {
+      const faq = await storage.updateFaq(req.params.id, req.body);
+      if (!faq) return res.status(404).json({ error: "FAQ not found" });
+      res.json(faq);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update FAQ" });
+    }
+  });
+
+  app.delete("/api/faqs/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteFaq(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "FAQ not found" });
+      res.json({ success: true });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete FAQ" });
+    }
+  });
+
+  // ============ SESSION PACK ROUTES ============
+
+  app.get("/api/session-packs/:patientId", async (req, res) => {
+    try {
+      const packs = await storage.getSessionPacksByPatient(req.params.patientId);
+      res.json(packs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch session packs" });
+    }
+  });
+
+  app.post("/api/session-packs", async (req, res) => {
+    try {
+      const parsed = insertSessionPackSchema.parse(req.body);
+      const pack = await storage.createSessionPack(parsed);
+      res.status(201).json(pack);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create session pack" });
+    }
+  });
+
+  app.patch("/api/session-packs/:id", async (req, res) => {
+    try {
+      const pack = await storage.updateSessionPack(req.params.id, req.body);
+      if (!pack) return res.status(404).json({ error: "Session pack not found" });
+      res.json(pack);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update session pack" });
+    }
+  });
+
+  // ============ WHATSAPP ROUTES ============
+
+  // WhatsApp status
+  app.get("/api/whatsapp/status", async (req, res) => {
+    try {
+      const connected = await isTwilioConnected();
+      res.json({ connected });
+    } catch (error) {
+      res.json({ connected: false });
+    }
+  });
+
+  // Get all conversations
+  app.get("/api/whatsapp/conversations", async (req, res) => {
+    try {
+      const conversations = await storage.getAllWhatsappConversations();
+      res.json(conversations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch conversations" });
+    }
+  });
+
+  // Get messages for a conversation
+  app.get("/api/whatsapp/conversations/:id/messages", async (req, res) => {
+    try {
+      const messages = await storage.getWhatsappMessages(req.params.id);
+      res.json(messages);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch messages" });
+    }
+  });
+
+  // Send manual message from admin
+  app.post("/api/whatsapp/send", async (req, res) => {
+    try {
+      const { conversationId, message } = req.body;
+      const conversation = await storage.getWhatsappConversation(conversationId);
+      if (!conversation) return res.status(404).json({ error: "Conversation not found" });
+
+      const sid = await sendWhatsAppMessage(conversation.whatsappNumber, message);
+      if (!sid) return res.status(500).json({ error: "Failed to send message" });
+
+      await storage.createWhatsappMessage({
+        conversationId,
+        direction: "outbound",
+        content: message,
+        twilioSid: sid,
+      });
+
+      await storage.updateWhatsappConversation(conversationId, {
+        lastMessage: message,
+        lastMessageAt: new Date(),
+      });
+
+      res.json({ success: true, sid });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to send message" });
+    }
+  });
+
+  // Twilio WhatsApp webhook - receives incoming messages
+  app.post("/api/whatsapp/webhook", async (req, res) => {
+    try {
+      const { Body, From, MediaUrl0, MediaContentType0, MessageSid } = req.body;
+      const whatsappNumber = From || '';
+      let messageContent = Body || '';
+      let mediaUrl = MediaUrl0 || null;
+      let mediaType = MediaContentType0 || null;
+
+      console.log(`WhatsApp message received from ${whatsappNumber}: ${messageContent}`);
+
+      // Handle audio messages - transcribe
+      if (mediaType && mediaType.startsWith('audio/') && mediaUrl) {
+        const transcription = await transcribeAudio(mediaUrl);
+        if (transcription) {
+          messageContent = transcription;
+          console.log(`Audio transcribed: ${transcription}`);
+        } else {
+          messageContent = messageContent || "[Audio no reconocido]";
+        }
+      }
+
+      // Find or create conversation
+      let conversation = await storage.getWhatsappConversationByNumber(whatsappNumber);
+
+      // Try to find patient by phone number
+      const cleanNumber = whatsappNumber.replace('whatsapp:', '');
+      const patient = await storage.getPatientByPhone(cleanNumber);
+
+      if (!conversation) {
+        conversation = await storage.createWhatsappConversation({
+          whatsappNumber,
+          patientId: patient?.id || null,
+          patientName: patient?.name || null,
+          lastMessage: messageContent,
+          lastMessageAt: new Date(),
+          status: "active",
+        });
+      } else {
+        await storage.updateWhatsappConversation(conversation.id, {
+          lastMessage: messageContent,
+          lastMessageAt: new Date(),
+          patientId: patient?.id || conversation.patientId,
+          patientName: patient?.name || conversation.patientName,
+        });
+        conversation = (await storage.getWhatsappConversation(conversation.id))!;
+      }
+
+      // Store inbound message
+      await storage.createWhatsappMessage({
+        conversationId: conversation.id,
+        direction: "inbound",
+        content: messageContent,
+        mediaUrl,
+        mediaType: mediaType ? (mediaType.startsWith('image') ? 'image' : mediaType.startsWith('audio') ? 'audio' : 'document') : undefined,
+        twilioSid: MessageSid,
+      });
+
+      // Get recent messages for context
+      const recentMessages = await storage.getWhatsappMessages(conversation.id);
+      const recentContext = recentMessages.slice(-10).map(m => ({
+        role: m.direction === 'inbound' ? 'user' : 'assistant',
+        content: m.content,
+      }));
+
+      // Classify intent
+      const context = {
+        patientId: conversation.patientId || undefined,
+        patientName: conversation.patientName || undefined,
+        whatsappNumber,
+        recentMessages: recentContext,
+        cancellationCount: conversation.cancellationCount,
+        rescheduleCount: conversation.rescheduleCount,
+      };
+
+      const intent = await classifyIntent(messageContent, context);
+
+      // Update conversation intent
+      await storage.updateWhatsappConversation(conversation.id, { intent });
+
+      // Generate AI response
+      const aiResponse = await generateResponse(
+        messageContent,
+        intent,
+        context,
+        mediaUrl || undefined,
+        mediaType || undefined,
+      );
+
+      // Send response via WhatsApp
+      const sid = await sendWhatsAppMessage(whatsappNumber, aiResponse);
+
+      // Store outbound message
+      await storage.createWhatsappMessage({
+        conversationId: conversation.id,
+        direction: "outbound",
+        content: aiResponse,
+        twilioSid: sid || undefined,
+      });
+
+      // Update conversation
+      await storage.updateWhatsappConversation(conversation.id, {
+        lastMessage: aiResponse,
+        lastMessageAt: new Date(),
+      });
+
+      // Respond to Twilio (must send TwiML or empty response)
+      res.set('Content-Type', 'text/xml');
+      res.send('<Response></Response>');
+    } catch (error) {
+      console.error('WhatsApp webhook error:', error);
+      res.set('Content-Type', 'text/xml');
+      res.send('<Response></Response>');
+    }
+  });
+
+  // Twilio status callback
+  app.post("/api/whatsapp/status-callback", async (req, res) => {
+    console.log('WhatsApp status callback:', req.body.MessageStatus, req.body.MessageSid);
+    res.sendStatus(200);
+  });
 
   const httpServer = createServer(app);
   return httpServer;

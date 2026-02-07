@@ -9,7 +9,7 @@ import {
   SidebarHeader,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { LayoutDashboard, Users, Calendar, Settings, Activity, Dumbbell, Heart } from "lucide-react";
+import { LayoutDashboard, Users, Calendar, Settings, Activity, Dumbbell, Heart, MessageCircle } from "lucide-react";
 import { Link, useLocation } from "wouter";
 
 const menuItems = [
@@ -37,6 +37,11 @@ const menuItems = [
     title: "Estadísticas",
     url: "/estadisticas",
     icon: Activity,
+  },
+  {
+    title: "WhatsApp",
+    url: "/whatsapp",
+    icon: MessageCircle,
   },
   {
     title: "Configuración",
