@@ -31,21 +31,24 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 - **State Management**: TanStack Query.
 - **Forms**: React Hook Form + Zod.
 - **API**: RESTful API with Express, all endpoints under `/api/*`.
-- **Pricing**: Fixed session price of $150.
+- **Pricing**: Fixed session price of S/150 (Peruvian Soles).
 
 #### Feature Specifications
 - **Dashboard**: Key statistics (total patients, revenue from paid appointments, sessions), monthly revenue chart, weekly occupancy, patient feedback graph by category (Attention, Facilities, Results, Punctuality, Communication), recent appointments. Revenue updates automatically on payment status change.
 - **Patient Management**: Full patient registration, search, alphabetical listing. Detailed patient view includes full information, upcoming appointments, complete treatment history, per-appointment payment status toggle, editable treatment notes, and statistical summary (total appointments, completed, total revenue, pending).
-- **Appointment Management**: Visual monthly calendar, individual and multi-appointment scheduling. A 4-step wizard for multiple appointments:
-    1.  **Patient**: Select patient and session price.
+- **Multi-Therapist Support**: Multiple physiotherapists with individual schedules and colors. Therapist management in Configuración page. Each appointment is assigned to a specific therapist.
+- **Appointment Management**: Weekly schedule view (therapist columns x 40-min time slot rows) and daily view with monthly calendar. Individual and multi-appointment scheduling. 40-minute session slots. A 4-step wizard for multiple appointments:
+    1.  **Patient**: Select patient, therapist, and session price.
     2.  **Dates**: Interactive calendar (`react-day-picker`) with multi-date selection, availability indicators, and existing appointment counts.
-    3.  **Times**: Assign times for selected dates (8:00-18:30 in 30min intervals), showing available slots and marking occupied times as disabled.
-    4.  **Review**: Final confirmation with summary, real-time conflict detection, and auto-calculated total.
+    3.  **Times**: Assign times for selected dates (40-min intervals: 08:00-19:20), showing available slots per therapist and marking occupied times as disabled.
+    4.  **Review**: Final confirmation with summary, therapist info, real-time conflict detection, and auto-calculated total.
     - Fixed footer with contextual navigation buttons for the wizard.
-    - Google Calendar integration for automatic sync (OAuth 2.0, event creation/update/deletion, reminders).
+    - Google Calendar integration for automatic sync (OAuth 2.0, event creation/update/deletion, reminders). Events include therapist name.
+    - Weekly view: Mon-Sat grid with therapist columns, color-coded appointments, filter by therapist.
     - Daily view, appointment statuses (scheduled, completed, cancelled), daily revenue summary.
-    - Advanced filters: By patient, date range, with clear filter button.
+    - Advanced filters: By patient, therapist, date range, with clear filter button.
     - Group editing: Multi-selection with checkboxes, "Select All/Deselect All", group actions (complete, cancel, delete), confirmation dialogs, auto-reset on filter/date change.
+    - Clinic hours: Mon-Fri 8:00-20:00, Sat 8:00-12:40 (Peru timezone UTC-5).
 - **Exercise Library**: Catalog of therapeutic exercises, filters by category, search, multi-selection, assignment to patients. Categories: Cervical, Lumbar, Knee, Ankle, Shoulder. Difficulty levels: Easy, Moderate, Advanced.
 - **Patient Portal**: Exclusive view for patients to access assigned exercises with custom images, track progress, and mark completed exercises. Includes 6 custom exercise images.
 
@@ -64,8 +67,9 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 
 #### System Design Choices
 - **Backend Architecture**: PostgreSQL with Drizzle ORM.
-- **Database Schema**: Ten main tables: `patients`, `appointments`, `exercises`, `patient_exercises`, `patient_feedback`, `google_calendar_settings`, `session_packs`, `faqs`, `whatsapp_conversations`, `whatsapp_messages`.
-- **API Endpoints**: Comprehensive RESTful API for CRUD operations on patients, appointments, exercises, patient-exercise assignments, patient feedback, FAQs, session packs, and WhatsApp conversations. Dedicated endpoints for dashboard statistics, feedback statistics, Google Calendar OAuth, and Twilio WhatsApp webhook.
+- **Database Schema**: Eleven main tables: `patients`, `therapists`, `appointments` (with therapistId FK), `exercises`, `patient_exercises`, `patient_feedback`, `google_calendar_settings`, `session_packs`, `faqs`, `whatsapp_conversations`, `whatsapp_messages`.
+- **API Endpoints**: Comprehensive RESTful API for CRUD operations on patients, therapists, appointments, exercises, patient-exercise assignments, patient feedback, FAQs, session packs, and WhatsApp conversations. Dedicated endpoints for dashboard statistics, feedback statistics, Google Calendar OAuth, and Twilio WhatsApp webhook.
+  - Therapist Endpoints: `GET/POST /api/therapists`, `GET/PATCH/DELETE /api/therapists/:id`
 - **Frontend-Backend Integration**: TanStack Query for data fetching with automatic caching. Optimized mutations for patient details (e.g., `updateNotesMutation` invalidates only patient history, `updatePaymentMutation` invalidates patient history and dashboard). Zod for validation on both frontend and backend.
 - **Data Seeding**: Includes example data: 12 patients, multiple appointments, categorized exercises, patient feedback, 6 default FAQs.
 

@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import {
   insertPatientSchema,
+  insertTherapistSchema,
   insertAppointmentSchema,
   insertExerciseSchema,
   insertPatientExerciseSchema,
@@ -105,6 +106,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============ THERAPIST ROUTES ============
+
+  app.get("/api/therapists", async (req, res) => {
+    try {
+      const therapists = await storage.getAllTherapists();
+      res.json(therapists);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch therapists" });
+    }
+  });
+
+  app.get("/api/therapists/:id", async (req, res) => {
+    try {
+      const therapist = await storage.getTherapist(req.params.id);
+      if (!therapist) {
+        return res.status(404).json({ error: "Therapist not found" });
+      }
+      res.json(therapist);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch therapist" });
+    }
+  });
+
+  app.post("/api/therapists", async (req, res) => {
+    try {
+      const validatedData = insertTherapistSchema.parse(req.body);
+      const therapist = await storage.createTherapist(validatedData);
+      res.status(201).json(therapist);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid therapist data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create therapist" });
+    }
+  });
+
+  app.patch("/api/therapists/:id", async (req, res) => {
+    try {
+      const validatedData = insertTherapistSchema.partial().parse(req.body);
+      const therapist = await storage.updateTherapist(req.params.id, validatedData);
+      if (!therapist) {
+        return res.status(404).json({ error: "Therapist not found" });
+      }
+      res.json(therapist);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid therapist data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update therapist" });
+    }
+  });
+
+  app.delete("/api/therapists/:id", async (req, res) => {
+    try {
+      const success = await storage.deleteTherapist(req.params.id);
+      if (!success) {
+        return res.status(404).json({ error: "Therapist not found" });
+      }
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete therapist" });
+    }
+  });
+
   // Get patient history (appointments and exercises)
   app.get("/api/patients/:id/history", async (req, res) => {
     try {
@@ -171,8 +236,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = insertAppointmentSchema.parse(req.body);
       const appointment = await storage.createAppointment(validatedData);
       
-      // Sync to Google Calendar if connected
       const patient = await storage.getPatient(appointment.patientId);
+      const therapist = appointment.therapistId ? await storage.getTherapist(appointment.therapistId) : undefined;
       
       if (patient) {
         const eventId = await syncAppointmentToCalendar({
@@ -180,9 +245,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           patientName: patient.name,
           date: appointment.date,
           time: appointment.time,
-          duration: 60,
+          duration: 40,
           status: appointment.status,
           googleCalendarEventId: appointment.googleCalendarEventId,
+          therapistName: therapist?.name,
         });
         
         if (eventId && !appointment.googleCalendarEventId) {
@@ -207,10 +273,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const appointmentsArray = z.array(insertAppointmentSchema).parse(req.body);
       const appointments = await storage.createMultipleAppointments(appointmentsArray);
       
-      // Sync each appointment to Google Calendar if connected (don't fail if sync fails)
       try {
         for (const appointment of appointments) {
           const patient = await storage.getPatient(appointment.patientId);
+          const therapist = appointment.therapistId ? await storage.getTherapist(appointment.therapistId) : undefined;
           
           if (patient) {
             const eventId = await syncAppointmentToCalendar({
@@ -218,9 +284,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
               patientName: patient.name,
               date: appointment.date,
               time: appointment.time,
-              duration: 60,
+              duration: 40,
               status: appointment.status,
               googleCalendarEventId: appointment.googleCalendarEventId,
+              therapistName: therapist?.name,
             });
             
             if (eventId && !appointment.googleCalendarEventId) {
@@ -267,15 +334,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         } else if (appointment.googleCalendarEventId) {
           // For other status changes, just update the calendar event
           const patient = await storage.getPatient(appointment.patientId);
+          const therapist = appointment.therapistId ? await storage.getTherapist(appointment.therapistId) : undefined;
           if (patient) {
             await syncAppointmentToCalendar({
               id: appointment.id,
               patientName: patient.name,
               date: appointment.date,
               time: appointment.time,
-              duration: 60,
+              duration: 40,
               status: appointment.status,
               googleCalendarEventId: appointment.googleCalendarEventId,
+              therapistName: therapist?.name,
             });
           }
         }

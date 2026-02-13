@@ -10,6 +10,8 @@ interface AppointmentCardProps {
   time: string;
   status: 'scheduled' | 'completed' | 'cancelled';
   price: number;
+  therapistName?: string;
+  therapistColor?: string;
   onComplete?: (id: string) => void;
   onCancel?: (id: string) => void;
 }
@@ -27,6 +29,8 @@ export default function AppointmentCard({
   time,
   status,
   price,
+  therapistName,
+  therapistColor,
   onComplete,
   onCancel
 }: AppointmentCardProps) {
@@ -43,12 +47,23 @@ export default function AppointmentCard({
                 {patientName}
               </h4>
             </div>
+            {therapistName && (
+              <div className="flex items-center gap-2 text-sm mb-1">
+                <div
+                  className="w-3 h-3 rounded-full shrink-0"
+                  style={{ backgroundColor: therapistColor || '#888' }}
+                />
+                <span className="text-muted-foreground truncate" data-testid={`appointment-therapist-${id}`}>
+                  {therapistName}
+                </span>
+              </div>
+            )}
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               <Clock className="h-3.5 w-3.5" />
               <span>{date} - {time}</span>
             </div>
             <p className="text-sm font-mono font-semibold mt-2" data-testid={`appointment-price-${id}`}>
-              ${price}
+              S/{price}
             </p>
           </div>
           <div className="flex flex-col gap-2 items-end">

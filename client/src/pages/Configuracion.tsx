@@ -9,8 +9,8 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, MessageCircle, HelpCircle, ToggleLeft, ToggleRight } from "lucide-react";
-import type { Faq } from "@shared/schema";
+import { Plus, Pencil, Trash2, MessageCircle, HelpCircle, ToggleLeft, ToggleRight, UserCog } from "lucide-react";
+import type { Faq, Therapist } from "@shared/schema";
 
 const FAQ_CATEGORIES = ["General", "Precios", "Servicios", "Horarios", "Tratamientos", "Ubicación"];
 
@@ -20,12 +20,20 @@ export default function Configuracion() {
   const [editingFaq, setEditingFaq] = useState<Faq | null>(null);
   const [faqForm, setFaqForm] = useState({ question: "", answer: "", category: "General" });
 
+  const [showTherapistDialog, setShowTherapistDialog] = useState(false);
+  const [editingTherapist, setEditingTherapist] = useState<Therapist | null>(null);
+  const [therapistForm, setTherapistForm] = useState({ name: "", specialty: "", color: "#64B6AC" });
+
   const { data: faqsList = [], isLoading } = useQuery<Faq[]>({
     queryKey: ["/api/faqs"],
   });
 
   const { data: whatsappStatus } = useQuery<{ connected: boolean }>({
     queryKey: ["/api/whatsapp/status"],
+  });
+
+  const { data: therapistsList = [], isLoading: isLoadingTherapists } = useQuery<Therapist[]>({
+    queryKey: ["/api/therapists"],
   });
 
   const createFaqMutation = useMutation({
@@ -66,6 +74,72 @@ export default function Configuracion() {
       queryClient.invalidateQueries({ queryKey: ["/api/faqs"] });
     },
   });
+
+  const createTherapistMutation = useMutation({
+    mutationFn: (data: { name: string; specialty?: string; color: string }) =>
+      apiRequest("POST", "/api/therapists", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/therapists"] });
+      setShowTherapistDialog(false);
+      resetTherapistForm();
+      toast({ title: "Fisioterapeuta creado exitosamente" });
+    },
+  });
+
+  const updateTherapistMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Therapist> }) =>
+      apiRequest("PATCH", `/api/therapists/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/therapists"] });
+      setShowTherapistDialog(false);
+      setEditingTherapist(null);
+      resetTherapistForm();
+      toast({ title: "Fisioterapeuta actualizado exitosamente" });
+    },
+  });
+
+  const deleteTherapistMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/therapists/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/therapists"] });
+      toast({ title: "Fisioterapeuta eliminado" });
+    },
+  });
+
+  function resetTherapistForm() {
+    setTherapistForm({ name: "", specialty: "", color: "#64B6AC" });
+    setEditingTherapist(null);
+  }
+
+  function openEditTherapistDialog(therapist: Therapist) {
+    setEditingTherapist(therapist);
+    setTherapistForm({ name: therapist.name, specialty: therapist.specialty || "", color: therapist.color });
+    setShowTherapistDialog(true);
+  }
+
+  function openCreateTherapistDialog() {
+    resetTherapistForm();
+    setShowTherapistDialog(true);
+  }
+
+  function handleSaveTherapist() {
+    if (!therapistForm.name.trim()) {
+      toast({ title: "El nombre es obligatorio", variant: "destructive" });
+      return;
+    }
+
+    const data = {
+      name: therapistForm.name,
+      specialty: therapistForm.specialty || undefined,
+      color: therapistForm.color,
+    };
+
+    if (editingTherapist) {
+      updateTherapistMutation.mutate({ id: editingTherapist.id, data });
+    } else {
+      createTherapistMutation.mutate(data);
+    }
+  }
 
   function resetForm() {
     setFaqForm({ question: "", answer: "", category: "General" });
@@ -112,7 +186,7 @@ export default function Configuracion() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card>
           <CardContent className="flex items-center gap-4 p-6">
             <div className="p-3 rounded-lg bg-green-100 dark:bg-green-900/30">
@@ -122,6 +196,19 @@ export default function Configuracion() {
               <p className="text-sm text-muted-foreground">WhatsApp</p>
               <p className="text-lg font-semibold" data-testid="text-whatsapp-status">
                 {whatsappStatus?.connected ? "Conectado" : "Desconectado"}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="flex items-center gap-4 p-6">
+            <div className="p-3 rounded-lg bg-teal-100 dark:bg-teal-900/30">
+              <UserCog className="h-6 w-6 text-teal-600 dark:text-teal-400" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">Fisioterapeutas Activos</p>
+              <p className="text-lg font-semibold" data-testid="text-therapist-count">
+                {therapistsList.filter(t => t.isActive === 1).length}
               </p>
             </div>
           </CardContent>
@@ -153,6 +240,74 @@ export default function Configuracion() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <CardTitle>Fisioterapeutas</CardTitle>
+          <Button onClick={openCreateTherapistDialog} data-testid="button-add-therapist">
+            <Plus className="h-4 w-4 mr-2" />
+            Agregar Fisioterapeuta
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {isLoadingTherapists ? (
+            <p className="text-muted-foreground text-center py-8">Cargando...</p>
+          ) : therapistsList.length === 0 ? (
+            <div className="text-center py-12">
+              <UserCog className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <p className="text-muted-foreground">No hay fisioterapeutas registrados</p>
+              <p className="text-sm text-muted-foreground mt-1">Agrega fisioterapeutas para asignarlos a las citas</p>
+              <Button onClick={openCreateTherapistDialog} className="mt-4" variant="outline">
+                <Plus className="h-4 w-4 mr-2" />
+                Crear primer fisioterapeuta
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {therapistsList.map((therapist) => (
+                <div
+                  key={therapist.id}
+                  className={`flex items-center gap-3 p-4 rounded-lg border ${therapist.isActive === 1 ? 'bg-card' : 'bg-muted/50 opacity-60'}`}
+                  data-testid={`therapist-item-${therapist.id}`}
+                >
+                  <div
+                    className="w-4 h-4 rounded-full shrink-0"
+                    style={{ backgroundColor: therapist.color }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium">{therapist.name}</p>
+                    {therapist.specialty && (
+                      <p className="text-sm text-muted-foreground">{therapist.specialty}</p>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => openEditTherapistDialog(therapist)}
+                      data-testid={`button-edit-therapist-${therapist.id}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => {
+                        if (confirm("¿Estás seguro de eliminar este fisioterapeuta?")) {
+                          deleteTherapistMutation.mutate(therapist.id);
+                        }
+                      }}
+                      data-testid={`button-delete-therapist-${therapist.id}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4">
@@ -283,6 +438,55 @@ export default function Configuracion() {
               data-testid="button-save-faq"
             >
               {createFaqMutation.isPending || updateFaqMutation.isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showTherapistDialog} onOpenChange={setShowTherapistDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingTherapist ? "Editar Fisioterapeuta" : "Nuevo Fisioterapeuta"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Nombre</label>
+              <Input
+                value={therapistForm.name}
+                onChange={(e) => setTherapistForm(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="Ej: Dr. María García"
+                data-testid="input-therapist-name"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Especialidad</label>
+              <Input
+                value={therapistForm.specialty}
+                onChange={(e) => setTherapistForm(prev => ({ ...prev, specialty: e.target.value }))}
+                placeholder="Ej: Rehabilitación deportiva"
+                data-testid="input-therapist-specialty"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Color</label>
+              <Input
+                type="color"
+                value={therapistForm.color}
+                onChange={(e) => setTherapistForm(prev => ({ ...prev, color: e.target.value }))}
+                data-testid="input-therapist-color"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" data-testid="button-cancel-therapist">Cancelar</Button>
+            </DialogClose>
+            <Button
+              onClick={handleSaveTherapist}
+              disabled={createTherapistMutation.isPending || updateTherapistMutation.isPending}
+              data-testid="button-save-therapist"
+            >
+              {createTherapistMutation.isPending || updateTherapistMutation.isPending ? "Guardando..." : "Guardar"}
             </Button>
           </DialogFooter>
         </DialogContent>

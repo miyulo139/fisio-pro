@@ -12,7 +12,26 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import type { Patient, InsertAppointment, Appointment } from '@shared/schema';
+import type { Patient, InsertAppointment, Appointment, Therapist } from '@shared/schema';
+
+const WEEKDAY_SLOTS = [
+  '08:00', '08:40', '09:20', '10:00', '10:40', '11:20',
+  '12:00', '12:40', '13:20', '14:00', '14:40', '15:20',
+  '16:00', '16:40', '17:20', '18:00', '18:40', '19:20',
+];
+
+const SATURDAY_SLOTS = [
+  '08:00', '08:40', '09:20', '10:00', '10:40', '11:20', '12:00',
+];
+
+function getTimeSlotsForDate(dateStr: string): string[] {
+  if (!dateStr) return WEEKDAY_SLOTS;
+  const date = new Date(dateStr + 'T12:00:00');
+  const day = date.getDay();
+  if (day === 0) return [];
+  if (day === 6) return SATURDAY_SLOTS;
+  return WEEKDAY_SLOTS;
+}
 
 interface TimeSlot {
   time: string;
@@ -24,6 +43,7 @@ export default function AddMultipleAppointmentsDialog() {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<'patient' | 'dates' | 'times' | 'review'>('patient');
   const [patientId, setPatientId] = useState('');
+  const [therapistId, setTherapistId] = useState('');
   const [price, setPrice] = useState(150);
   const [selectedDates, setSelectedDates] = useState<Date[]>([]);
   const [timesByDate, setTimesByDate] = useState<Record<string, string>>({});
@@ -31,6 +51,10 @@ export default function AddMultipleAppointmentsDialog() {
 
   const { data: patients = [] } = useQuery<Patient[]>({
     queryKey: ['/api/patients'],
+  });
+
+  const { data: therapists = [] } = useQuery<Therapist[]>({
+    queryKey: ['/api/therapists'],
   });
 
   const { data: existingAppointments = [] } = useQuery<Appointment[]>({
@@ -61,6 +85,7 @@ export default function AddMultipleAppointmentsDialog() {
 
   const resetForm = () => {
     setPatientId('');
+    setTherapistId('');
     setPrice(150);
     setSelectedDates([]);
     setTimesByDate({});
@@ -68,37 +93,27 @@ export default function AddMultipleAppointmentsDialog() {
     setOpen(false);
   };
 
-  // Get appointments count for a specific date
   const getAppointmentsForDate = (date: Date): Appointment[] => {
     const dateStr = date.toISOString().split('T')[0];
     return existingAppointments.filter(apt => apt.date === dateStr);
   };
 
-  // Get occupied times for a specific date
   const getOccupiedTimes = (date: Date): Set<string> => {
-    const appointments = getAppointmentsForDate(date);
+    const dateStr = date.toISOString().split('T')[0];
+    const appointments = existingAppointments.filter(
+      apt => apt.date === dateStr && apt.therapistId === therapistId && apt.status !== 'cancelled'
+    );
     return new Set(appointments.map(apt => apt.time));
   };
 
-  // Check if a time slot is available
   const isTimeAvailable = (date: Date, time: string): boolean => {
     const occupiedTimes = getOccupiedTimes(date);
     return !occupiedTimes.has(time);
   };
 
-  // Time slots (7am to 7pm, 1 hour intervals)
-  const generateTimeSlots = (): string[] => {
-    const slots: string[] = [];
-    for (let hour = 7; hour <= 19; hour++) {
-      slots.push(`${hour.toString().padStart(2, '0')}:00`);
-    }
-    return slots;
-  };
-
   const handleDateSelect = (dates: Date[] | undefined) => {
     if (dates) {
       setSelectedDates(dates);
-      // Initialize times for new dates
       const newTimesByDate = { ...timesByDate };
       dates.forEach(date => {
         const dateStr = formatDateKey(date);
@@ -106,7 +121,6 @@ export default function AddMultipleAppointmentsDialog() {
           newTimesByDate[dateStr] = '';
         }
       });
-      // Remove times for dates that were deselected
       Object.keys(newTimesByDate).forEach(dateStr => {
         if (!dates.some(d => formatDateKey(d) === dateStr)) {
           delete newTimesByDate[dateStr];
@@ -119,7 +133,6 @@ export default function AddMultipleAppointmentsDialog() {
   const handleTimeChange = (date: Date, time: string) => {
     const dateStr = formatDateKey(date);
     
-    // Check for conflicts
     if (!isTimeAvailable(date, time)) {
       toast({
         title: "Horario ocupado",
@@ -136,7 +149,7 @@ export default function AddMultipleAppointmentsDialog() {
   };
 
   const canProceedToTimes = () => {
-    return patientId && selectedDates.length > 0;
+    return patientId && therapistId && selectedDates.length > 0;
   };
 
   const canProceedToReview = () => {
@@ -156,7 +169,6 @@ export default function AddMultipleAppointmentsDialog() {
       return;
     }
 
-    // Final conflict check
     const conflicts: string[] = [];
     selectedDates.forEach(date => {
       const dateStr = formatDateKey(date);
@@ -179,6 +191,7 @@ export default function AddMultipleAppointmentsDialog() {
       const dateStr = formatDateKey(date);
       return {
         patientId,
+        therapistId,
         date: date.toISOString().split('T')[0],
         time: timesByDate[dateStr],
         price: price.toString(),
@@ -203,8 +216,8 @@ export default function AddMultipleAppointmentsDialog() {
   };
 
   const selectedPatient = patients.find(p => p.id === patientId);
+  const selectedTherapist = therapists.find(t => t.id === therapistId);
 
-  // Navigation button handlers and renderers
   const renderFooterButtons = () => {
     if (step === 'patient') {
       return (
@@ -214,7 +227,7 @@ export default function AddMultipleAppointmentsDialog() {
           </Button>
           <Button 
             onClick={() => setStep('dates')}
-            disabled={!patientId}
+            disabled={!patientId || !therapistId}
             data-testid="button-next-to-dates"
           >
             Continuar a Fechas
@@ -281,7 +294,6 @@ export default function AddMultipleAppointmentsDialog() {
     return null;
   };
 
-  // Custom day renderer for calendar to show appointment count
   const modifiers = {
     hasAppointments: (date: Date) => {
       const appointments = getAppointmentsForDate(date);
@@ -289,7 +301,7 @@ export default function AddMultipleAppointmentsDialog() {
     },
     fullyBooked: (date: Date) => {
       const appointments = getAppointmentsForDate(date);
-      return appointments.length >= 10; // Consider fully booked after 10 appointments
+      return appointments.length >= 10;
     },
   };
 
@@ -315,7 +327,7 @@ export default function AddMultipleAppointmentsDialog() {
         <DialogHeader>
           <DialogTitle className="text-2xl">Agendar Múltiples Citas</DialogTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            {step === 'patient' && 'Paso 1: Selecciona el paciente'}
+            {step === 'patient' && 'Paso 1: Selecciona el paciente y terapeuta'}
             {step === 'dates' && 'Paso 2: Selecciona las fechas en el calendario'}
             {step === 'times' && 'Paso 3: Asigna horarios para cada fecha'}
             {step === 'review' && 'Paso 4: Revisa y confirma'}
@@ -324,7 +336,6 @@ export default function AddMultipleAppointmentsDialog() {
 
         <div className="flex-1 overflow-y-auto mt-4">
           <div className="space-y-6 px-1">
-          {/* Step 1: Patient Selection */}
           {step === 'patient' && (
             <div className="space-y-6">
               <div className="space-y-2">
@@ -344,7 +355,29 @@ export default function AddMultipleAppointmentsDialog() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="price" className="text-base font-semibold">Precio por sesión ($)</Label>
+                <Label htmlFor="therapist" className="text-base font-semibold">Terapeuta</Label>
+                <Select value={therapistId} onValueChange={setTherapistId}>
+                  <SelectTrigger className="h-12" data-testid="select-therapist">
+                    <SelectValue placeholder="Seleccionar terapeuta" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {therapists.map(therapist => (
+                      <SelectItem key={therapist.id} value={therapist.id}>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="inline-block w-3 h-3 rounded-full flex-shrink-0"
+                            style={{ backgroundColor: therapist.color }}
+                          />
+                          {therapist.name}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="price" className="text-base font-semibold">Precio por sesión (S/)</Label>
                 <Input
                   id="price"
                   type="number"
@@ -357,7 +390,6 @@ export default function AddMultipleAppointmentsDialog() {
             </div>
           )}
 
-          {/* Step 2: Date Selection with Calendar */}
           {step === 'dates' && (
             <div className="space-y-6">
               <Alert>
@@ -402,13 +434,12 @@ export default function AddMultipleAppointmentsDialog() {
             </div>
           )}
 
-          {/* Step 3: Time Selection */}
           {step === 'times' && (
             <div className="space-y-6">
               <Alert>
                 <Clock className="h-4 w-4" />
                 <AlertDescription>
-                  Asigna un horario para cada fecha. Los horarios ocupados aparecerán deshabilitados.
+                  Asigna un horario para cada fecha. Los horarios ocupados por el terapeuta seleccionado aparecerán deshabilitados.
                 </AlertDescription>
               </Alert>
 
@@ -416,7 +447,8 @@ export default function AddMultipleAppointmentsDialog() {
                 {selectedDates.sort((a, b) => a.getTime() - b.getTime()).map((date, idx) => {
                   const dateStr = formatDateKey(date);
                   const occupiedTimes = getOccupiedTimes(date);
-                  const availableSlots = generateTimeSlots().filter(time => !occupiedTimes.has(time));
+                  const daySlots = getTimeSlotsForDate(dateStr);
+                  const availableSlots = daySlots.filter(time => !occupiedTimes.has(time));
 
                   return (
                     <Card key={idx} className="border-2">
@@ -444,7 +476,7 @@ export default function AddMultipleAppointmentsDialog() {
                             <SelectValue placeholder="Seleccionar horario" />
                           </SelectTrigger>
                           <SelectContent>
-                            {generateTimeSlots().map(time => {
+                            {daySlots.map(time => {
                               const isOccupied = occupiedTimes.has(time);
                               return (
                                 <SelectItem 
@@ -472,7 +504,6 @@ export default function AddMultipleAppointmentsDialog() {
             </div>
           )}
 
-          {/* Step 4: Review and Confirm */}
           {step === 'review' && (
             <div className="space-y-6">
               <Card className="bg-muted/30">
@@ -485,6 +516,20 @@ export default function AddMultipleAppointmentsDialog() {
                     <Badge variant="secondary" className="text-lg px-4 py-2">
                       {selectedDates.length} {selectedDates.length === 1 ? 'cita' : 'citas'}
                     </Badge>
+                  </div>
+                  <div>
+                    <Label className="text-base font-semibold">Terapeuta</Label>
+                    <div className="flex items-center gap-2 mt-1">
+                      {selectedTherapist && (
+                        <>
+                          <span
+                            className="inline-block w-3 h-3 rounded-full flex-shrink-0"
+                            style={{ backgroundColor: selectedTherapist.color }}
+                          />
+                          <p className="text-lg">{selectedTherapist.name}</p>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -534,16 +579,20 @@ export default function AddMultipleAppointmentsDialog() {
                       <span className="font-semibold">{selectedPatient?.name}</span>
                     </div>
                     <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Terapeuta:</span>
+                      <span className="font-semibold">{selectedTherapist?.name}</span>
+                    </div>
+                    <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Total de citas:</span>
                       <span className="font-semibold">{selectedDates.length}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Precio por cita:</span>
-                      <span className="font-semibold">${price}</span>
+                      <span className="font-semibold">S/{price}</span>
                     </div>
                     <div className="flex justify-between text-base font-bold border-t pt-2 mt-2">
                       <span>Total:</span>
-                      <span className="text-primary">${price * selectedDates.length}</span>
+                      <span className="text-primary">S/{price * selectedDates.length}</span>
                     </div>
                   </div>
                 </CardContent>
@@ -553,7 +602,6 @@ export default function AddMultipleAppointmentsDialog() {
           </div>
         </div>
 
-        {/* Fixed Footer with Navigation Buttons */}
         <div className="flex justify-between gap-3 pt-4 px-6 pb-6 border-t bg-background">
           {renderFooterButtons()}
         </div>

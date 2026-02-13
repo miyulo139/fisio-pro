@@ -37,6 +37,25 @@ export const insertPatientSchema = createInsertSchema(patients).omit({
 export type InsertPatient = z.infer<typeof insertPatientSchema>;
 export type Patient = typeof patients.$inferSelect;
 
+// Therapists table
+export const therapists = pgTable("therapists", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  specialty: text("specialty"),
+  color: text("color").notNull().default("#64B6AC"),
+  googleCalendarId: text("google_calendar_id"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertTherapistSchema = createInsertSchema(therapists).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertTherapist = z.infer<typeof insertTherapistSchema>;
+export type Therapist = typeof therapists.$inferSelect;
+
 // Appointment status enum
 export const appointmentStatusEnum = pgEnum("appointment_status", ["scheduled", "completed", "cancelled"]);
 
@@ -44,13 +63,14 @@ export const appointmentStatusEnum = pgEnum("appointment_status", ["scheduled", 
 export const appointments = pgTable("appointments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   patientId: varchar("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  therapistId: varchar("therapist_id").references(() => therapists.id, { onDelete: "set null" }),
   date: text("date").notNull(), // Format: YYYY-MM-DD
   time: text("time").notNull(), // Format: HH:MM
   status: appointmentStatusEnum("status").notNull().default("scheduled"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull().default("150.00"),
   isPaid: integer("is_paid").notNull().default(0), // 0 = not paid, 1 = paid
-  treatmentNotes: text("treatment_notes"), // Treatment notes from therapist
-  googleCalendarEventId: text("google_calendar_event_id"), // Google Calendar event ID
+  treatmentNotes: text("treatment_notes"),
+  googleCalendarEventId: text("google_calendar_event_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -62,6 +82,7 @@ export const insertAppointmentSchema = createInsertSchema(appointments).omit({
   isPaid: z.number().optional(),
   treatmentNotes: z.string().optional().nullable(),
   googleCalendarEventId: z.string().optional().nullable(),
+  therapistId: z.string().optional().nullable(),
 });
 
 export type InsertAppointment = z.infer<typeof insertAppointmentSchema>;

@@ -4,6 +4,8 @@ import {
   type InsertUser,
   type Patient,
   type InsertPatient,
+  type Therapist,
+  type InsertTherapist,
   type Appointment,
   type InsertAppointment,
   type Exercise,
@@ -24,6 +26,7 @@ import {
   type InsertWhatsappMessage,
   users,
   patients,
+  therapists,
   appointments,
   exercises,
   patientExercises,
@@ -48,6 +51,13 @@ export interface IStorage {
   createPatient(patient: InsertPatient): Promise<Patient>;
   updatePatient(id: string, patient: Partial<InsertPatient>): Promise<Patient | undefined>;
   deletePatient(id: string): Promise<boolean>;
+
+  // Therapist methods
+  getAllTherapists(): Promise<Therapist[]>;
+  getTherapist(id: string): Promise<Therapist | undefined>;
+  createTherapist(therapist: InsertTherapist): Promise<Therapist>;
+  updateTherapist(id: string, therapist: Partial<InsertTherapist>): Promise<Therapist | undefined>;
+  deleteTherapist(id: string): Promise<boolean>;
 
   // Appointment methods
   getAllAppointments(): Promise<Appointment[]>;
@@ -151,6 +161,31 @@ export class DatabaseStorage implements IStorage {
 
   async deletePatient(id: string): Promise<boolean> {
     const result = await db.delete(patients).where(eq(patients.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Therapist methods
+  async getAllTherapists(): Promise<Therapist[]> {
+    return await db.select().from(therapists).orderBy(therapists.name);
+  }
+
+  async getTherapist(id: string): Promise<Therapist | undefined> {
+    const result = await db.select().from(therapists).where(eq(therapists.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createTherapist(therapist: InsertTherapist): Promise<Therapist> {
+    const result = await db.insert(therapists).values(therapist).returning();
+    return result[0];
+  }
+
+  async updateTherapist(id: string, therapist: Partial<InsertTherapist>): Promise<Therapist | undefined> {
+    const result = await db.update(therapists).set(therapist).where(eq(therapists.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteTherapist(id: string): Promise<boolean> {
+    const result = await db.delete(therapists).where(eq(therapists.id, id)).returning();
     return result.length > 0;
   }
 

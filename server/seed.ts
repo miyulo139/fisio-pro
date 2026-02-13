@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { patients, appointments, exercises, patientFeedback } from "@shared/schema";
+import { patients, therapists, appointments, exercises, patientFeedback } from "@shared/schema";
 
 async function seed() {
   console.log("🌱 Seeding database...");
@@ -24,6 +24,18 @@ async function seed() {
 
     const createdPatients = await db.insert(patients).values(patientData).returning();
     console.log(`✅ Created ${createdPatients.length} patients`);
+
+    // Seed Therapists
+    console.log("Creating therapists...");
+    const therapistData = [
+      { name: 'Dr. Alejandro Vargas', specialty: 'Traumatología Deportiva', color: '#4A90D9' },
+      { name: 'Dra. Sofía Mendoza', specialty: 'Rehabilitación Neurológica', color: '#E74C8B' },
+      { name: 'Dr. Ricardo Paredes', specialty: 'Fisioterapia Pediátrica', color: '#F5A623' },
+      { name: 'Dra. Camila Ríos', specialty: 'Terapia Manual', color: '#7B68EE' },
+    ];
+
+    const createdTherapists = await db.insert(therapists).values(therapistData).returning();
+    console.log(`✅ Created ${createdTherapists.length} therapists`);
 
     // Seed Exercises
     console.log("Creating exercises...");

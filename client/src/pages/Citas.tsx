@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import AppointmentCard from '@/components/AppointmentCard';
 import CalendarView from '@/components/CalendarView';
+import WeeklyScheduleView from '@/components/WeeklyScheduleView';
 import AddAppointmentDialog from '@/components/AddAppointmentDialog';
 import AddMultipleAppointmentsDialog from '@/components/AddMultipleAppointmentsDialog';
 import GoogleCalendarConnect from '@/components/GoogleCalendarConnect';
@@ -22,16 +23,22 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Check, X, Trash2, Filter, CheckSquare, Square } from "lucide-react";
-import type { Appointment, Patient } from '@shared/schema';
+import { Check, X, Trash2, Filter, CheckSquare, Square, CalendarDays, CalendarRange } from "lucide-react";
+import type { Appointment, Patient, Therapist } from '@shared/schema';
 
 interface AppointmentWithPatient extends Appointment {
   patientName?: string;
+  therapistName?: string;
+  therapistColor?: string;
 }
 
+type ViewMode = 'weekly' | 'daily';
+
 export default function Citas() {
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date(2025, 9, 15));
+  const [viewMode, setViewMode] = useState<ViewMode>('weekly');
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [filterPatient, setFilterPatient] = useState<string>('all');
+  const [filterTherapist, setFilterTherapist] = useState<string>('all');
   const [filterDateFrom, setFilterDateFrom] = useState<string>('');
   const [filterDateTo, setFilterDateTo] = useState<string>('');
   const [selectedAppointments, setSelectedAppointments] = useState<Set<string>>(new Set());
@@ -47,10 +54,13 @@ export default function Citas() {
     queryKey: ['/api/patients'],
   });
 
-  // Reset selection when filters or date change
+  const { data: therapists = [] } = useQuery<Therapist[]>({
+    queryKey: ['/api/therapists'],
+  });
+
   useEffect(() => {
     setSelectedAppointments(new Set());
-  }, [selectedDate, filterPatient, filterDateFrom, filterDateTo]);
+  }, [selectedDate, filterPatient, filterTherapist, filterDateFrom, filterDateTo]);
 
   const updateAppointmentMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: Appointment['status'] }) => {
@@ -86,16 +96,23 @@ export default function Citas() {
     },
   });
 
-  // Enrich appointments with patient names
-  const appointmentsWithPatients: AppointmentWithPatient[] = appointments.map(apt => {
+  const therapistMap = useMemo(() => {
+    const map: Record<string, Therapist> = {};
+    therapists.forEach(t => { map[t.id] = t; });
+    return map;
+  }, [therapists]);
+
+  const appointmentsWithDetails: AppointmentWithPatient[] = appointments.map(apt => {
     const patient = patients.find(p => p.id === apt.patientId);
+    const therapist = apt.therapistId ? therapistMap[apt.therapistId] : undefined;
     return {
       ...apt,
       patientName: patient?.name || 'Paciente Desconocido',
+      therapistName: therapist?.name,
+      therapistColor: therapist?.color,
     };
   });
 
-  // Helper to format date as YYYY-MM-DD in local timezone
   const formatDateLocal = (date: Date): string => {
     const year = date.getFullYear();
     const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -103,52 +120,38 @@ export default function Citas() {
     return `${year}-${month}-${day}`;
   };
 
-  // Calculate appointments by date for calendar (exclude cancelled)
-  const appointmentsByDate = appointmentsWithPatients
+  const appointmentsByDate = appointmentsWithDetails
     .filter(apt => apt.status !== 'cancelled')
     .reduce((acc, apt) => {
       acc[apt.date] = (acc[apt.date] || 0) + 1;
       return acc;
     }, {} as Record<string, number>);
 
-  // Filter appointments
-  let filteredAppointments = [...appointmentsWithPatients];
+  let filteredAppointments = [...appointmentsWithDetails];
 
-  // If date range filters are active, use them; otherwise use selected date
   const hasDateRangeFilter = filterDateFrom || filterDateTo;
   
   if (!hasDateRangeFilter) {
-    // Filter by selected date from calendar - compare as strings to avoid timezone issues
     const selectedDateStr = formatDateLocal(selectedDate);
     filteredAppointments = filteredAppointments.filter(apt => apt.date === selectedDateStr);
   } else {
-    // Apply date range filters
     if (filterDateFrom) {
-      filteredAppointments = filteredAppointments.filter(apt => {
-        const aptDate = new Date(apt.date);
-        const fromDate = new Date(filterDateFrom);
-        return aptDate >= fromDate;
-      });
+      filteredAppointments = filteredAppointments.filter(apt => apt.date >= filterDateFrom);
     }
-
     if (filterDateTo) {
-      filteredAppointments = filteredAppointments.filter(apt => {
-        const aptDate = new Date(apt.date);
-        const toDate = new Date(filterDateTo);
-        return aptDate <= toDate;
-      });
+      filteredAppointments = filteredAppointments.filter(apt => apt.date <= filterDateTo);
     }
   }
 
-  // Apply patient filter
   if (filterPatient !== 'all') {
     filteredAppointments = filteredAppointments.filter(apt => apt.patientId === filterPatient);
   }
 
-  // Sort by time
-  const todayAppointments = filteredAppointments.sort((a, b) => {
-    return a.time.localeCompare(b.time);
-  });
+  if (filterTherapist !== 'all') {
+    filteredAppointments = filteredAppointments.filter(apt => apt.therapistId === filterTherapist);
+  }
+
+  const todayAppointments = filteredAppointments.sort((a, b) => a.time.localeCompare(b.time));
 
   const dayAppointmentsForCalendar = todayAppointments.map(apt => ({
     id: apt.id,
@@ -169,17 +172,7 @@ export default function Citas() {
   const handleComplete = (id: string) => {
     updateAppointmentMutation.mutate({ id, status: 'completed' }, {
       onSuccess: () => {
-        toast({
-          title: "Cita completada",
-          description: "La cita ha sido marcada como completada",
-        });
-      },
-      onError: () => {
-        toast({
-          title: "Error",
-          description: "No se pudo completar la cita",
-          variant: "destructive",
-        });
+        toast({ title: "Cita completada", description: "La cita ha sido marcada como completada" });
       },
     });
   };
@@ -187,27 +180,16 @@ export default function Citas() {
   const handleCancel = (id: string) => {
     updateAppointmentMutation.mutate({ id, status: 'cancelled' }, {
       onSuccess: () => {
-        toast({
-          title: "Cita cancelada",
-          description: "La cita ha sido cancelada",
-        });
-      },
-      onError: () => {
-        toast({
-          title: "Error",
-          description: "No se pudo cancelar la cita",
-          variant: "destructive",
-        });
+        toast({ title: "Cita cancelada", description: "La cita ha sido cancelada" });
       },
     });
   };
 
   const formatDateForCard = (date: string) => {
-    const d = new Date(date);
+    const d = new Date(date + 'T12:00:00');
     return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
   };
 
-  // Bulk actions
   const toggleSelectAll = () => {
     if (selectedAppointments.size === todayAppointments.length) {
       setSelectedAppointments(new Set());
@@ -228,11 +210,7 @@ export default function Citas() {
 
   const handleBulkAction = (action: 'complete' | 'cancel' | 'delete') => {
     if (selectedAppointments.size === 0) {
-      toast({
-        title: "No hay citas seleccionadas",
-        description: "Por favor selecciona al menos una cita",
-        variant: "destructive",
-      });
+      toast({ title: "No hay citas seleccionadas", description: "Por favor selecciona al menos una cita", variant: "destructive" });
       return;
     }
     setBulkAction(action);
@@ -241,43 +219,27 @@ export default function Citas() {
 
   const confirmBulkAction = async () => {
     if (!bulkAction) return;
-
     const appointmentIds = Array.from(selectedAppointments);
-    
     try {
       if (bulkAction === 'delete') {
-        await Promise.all(
-          appointmentIds.map(id => deleteAppointmentMutation.mutateAsync(id))
-        );
-        toast({
-          title: "Citas eliminadas",
-          description: `${appointmentIds.length} citas han sido eliminadas`,
-        });
+        await Promise.all(appointmentIds.map(id => deleteAppointmentMutation.mutateAsync(id)));
+        toast({ title: "Citas eliminadas", description: `${appointmentIds.length} citas han sido eliminadas` });
       } else {
         const status = bulkAction === 'complete' ? 'completed' : 'cancelled';
-        await Promise.all(
-          appointmentIds.map(id => updateAppointmentMutation.mutateAsync({ id, status }))
-        );
-        toast({
-          title: `Citas ${bulkAction === 'complete' ? 'completadas' : 'canceladas'}`,
-          description: `${appointmentIds.length} citas han sido actualizadas`,
-        });
+        await Promise.all(appointmentIds.map(id => updateAppointmentMutation.mutateAsync({ id, status })));
+        toast({ title: `Citas ${bulkAction === 'complete' ? 'completadas' : 'canceladas'}`, description: `${appointmentIds.length} citas han sido actualizadas` });
       }
       setSelectedAppointments(new Set());
     } catch (error) {
-      toast({
-        title: "Error",
-        description: "Ocurrió un error al procesar las citas",
-        variant: "destructive",
-      });
+      toast({ title: "Error", description: "Ocurrió un error al procesar las citas", variant: "destructive" });
     }
-
     setShowBulkConfirm(false);
     setBulkAction(null);
   };
 
   const clearFilters = () => {
     setFilterPatient('all');
+    setFilterTherapist('all');
     setFilterDateFrom('');
     setFilterDateTo('');
   };
@@ -294,13 +256,35 @@ export default function Citas() {
   }
 
   return (
-    <div className="p-8 space-y-8">
+    <div className="p-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-4xl font-bold text-foreground">Citas</h1>
-          <p className="text-muted-foreground mt-2 text-lg">Gestiona tus citas y horarios</p>
+          <p className="text-muted-foreground mt-2 text-lg">Gestiona las citas y horarios del centro</p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex gap-3 flex-wrap">
+          <div className="flex border rounded-md overflow-visible">
+            <Button
+              variant={viewMode === 'weekly' ? 'default' : 'ghost'}
+              size="sm"
+              onClick={() => setViewMode('weekly')}
+              className="rounded-none rounded-l-md"
+              data-testid="button-view-weekly"
+            >
+              <CalendarRange className="h-4 w-4 mr-1" />
+              Semanal
+            </Button>
+            <Button
+              variant={viewMode === 'daily' ? 'default' : 'ghost'}
+              size="sm"
+              onClick={() => setViewMode('daily')}
+              className="rounded-none rounded-r-md"
+              data-testid="button-view-daily"
+            >
+              <CalendarDays className="h-4 w-4 mr-1" />
+              Diario
+            </Button>
+          </div>
           <AddAppointmentDialog />
           <AddMultipleAppointmentsDialog />
         </div>
@@ -308,226 +292,235 @@ export default function Citas() {
 
       <GoogleCalendarConnect />
 
-      {/* Filtros */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Filter className="h-5 w-5" />
-            Filtros
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="text-sm font-medium mb-2 block">Paciente</label>
-              <Select value={filterPatient} onValueChange={setFilterPatient}>
-                <SelectTrigger data-testid="select-patient-filter">
-                  <SelectValue placeholder="Todos los pacientes" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">Todos los pacientes</SelectItem>
-                  {patients.map(patient => (
-                    <SelectItem key={patient.id} value={patient.id}>
-                      {patient.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-2 block">Desde</label>
-              <Input 
-                type="date" 
-                value={filterDateFrom}
-                onChange={(e) => setFilterDateFrom(e.target.value)}
-                data-testid="input-date-from"
-              />
-            </div>
-            <div>
-              <label className="text-sm font-medium mb-2 block">Hasta</label>
-              <Input 
-                type="date" 
-                value={filterDateTo}
-                onChange={(e) => setFilterDateTo(e.target.value)}
-                data-testid="input-date-to"
-              />
-            </div>
-            <div className="flex items-end">
-              <Button 
-                variant="outline" 
-                onClick={clearFilters}
-                className="w-full"
-                data-testid="button-clear-filters"
-              >
-                Limpiar Filtros
-              </Button>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Acciones en grupo */}
-      {selectedAppointments.size > 0 && (
-        <Card className="border-primary">
-          <CardContent className="pt-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-2">
-                <CheckSquare className="h-5 w-5 text-primary" />
-                <span className="font-medium">
-                  {selectedAppointments.size} cita{selectedAppointments.size !== 1 ? 's' : ''} seleccionada{selectedAppointments.size !== 1 ? 's' : ''}
-                </span>
-              </div>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleBulkAction('complete')}
-                  data-testid="button-bulk-complete"
-                >
-                  <Check className="h-4 w-4 mr-2" />
-                  Completar
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleBulkAction('cancel')}
-                  data-testid="button-bulk-cancel"
-                >
-                  <X className="h-4 w-4 mr-2" />
-                  Cancelar
-                </Button>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => handleBulkAction('delete')}
-                  data-testid="button-bulk-delete"
-                >
-                  <Trash2 className="h-4 w-4 mr-2" />
-                  Eliminar
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <CalendarView 
-            selectedDate={selectedDate}
-            onDateSelect={setSelectedDate}
-            appointmentsByDate={appointmentsByDate}
-            dayAppointments={dayAppointmentsForCalendar}
-          />
-        </div>
-
-        <div className="space-y-4">
+      {viewMode === 'weekly' ? (
+        <WeeklyScheduleView
+          appointments={appointments}
+          therapists={therapists}
+          patients={patients}
+          selectedTherapist={filterTherapist}
+          onTherapistFilterChange={setFilterTherapist}
+          onAppointmentClick={(apt) => {
+            const d = new Date(apt.date + 'T12:00:00');
+            setSelectedDate(d);
+            setViewMode('daily');
+          }}
+        />
+      ) : (
+        <>
           <Card>
             <CardHeader>
-              <CardTitle className="text-lg">
-                {hasDateRangeFilter ? 'Resumen Filtrado' : 'Resumen del Día'}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Agendadas</span>
-                  <span className="text-2xl font-bold text-primary" data-testid="count-scheduled">{scheduledCount}</span>
-                </div>
-              </div>
-              <div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">Completadas</span>
-                  <span className="text-2xl font-bold text-green-600" data-testid="count-completed">{completedCount}</span>
-                </div>
-              </div>
-              <div className="border-t pt-4">
-                <div className="flex justify-between items-center">
-                  <span className="text-sm font-medium">Total</span>
-                  <span className="text-2xl font-bold" data-testid="count-total">{todayAppointments.length}</span>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-lg">
-                {hasDateRangeFilter ? 'Ingresos Filtrados' : 'Ingresos del Día'}
+              <CardTitle className="flex items-center gap-2">
+                <Filter className="h-5 w-5" />
+                Filtros
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="text-3xl font-bold text-primary" data-testid="revenue-amount">
-                ${dayRevenue.toFixed(2)}
+              <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                <div>
+                  <label className="text-sm font-medium mb-2 block">Paciente</label>
+                  <Select value={filterPatient} onValueChange={setFilterPatient}>
+                    <SelectTrigger data-testid="select-patient-filter">
+                      <SelectValue placeholder="Todos los pacientes" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos los pacientes</SelectItem>
+                      {patients.map(patient => (
+                        <SelectItem key={patient.id} value={patient.id}>
+                          {patient.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-2 block">Fisioterapeuta</label>
+                  <Select value={filterTherapist} onValueChange={setFilterTherapist}>
+                    <SelectTrigger data-testid="select-therapist-filter-daily">
+                      <SelectValue placeholder="Todos" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">Todos</SelectItem>
+                      {therapists.filter(t => t.isActive === 1).map(t => (
+                        <SelectItem key={t.id} value={t.id}>
+                          <div className="flex items-center gap-2">
+                            <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.color }} />
+                            {t.name}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-2 block">Desde</label>
+                  <Input 
+                    type="date" 
+                    value={filterDateFrom}
+                    onChange={(e) => setFilterDateFrom(e.target.value)}
+                    data-testid="input-date-from"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium mb-2 block">Hasta</label>
+                  <Input 
+                    type="date" 
+                    value={filterDateTo}
+                    onChange={(e) => setFilterDateTo(e.target.value)}
+                    data-testid="input-date-to"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <Button 
+                    variant="outline" 
+                    onClick={clearFilters}
+                    className="w-full"
+                    data-testid="button-clear-filters"
+                  >
+                    Limpiar Filtros
+                  </Button>
+                </div>
               </div>
-              <p className="text-sm text-muted-foreground mt-1">
-                De {completedCount} sesiones completadas
-              </p>
             </CardContent>
           </Card>
-        </div>
-      </div>
 
-      <div>
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-semibold">
-            {hasDateRangeFilter ? 'Citas Filtradas' : 'Citas del Día'}
-          </h2>
-          {todayAppointments.length > 0 && (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={toggleSelectAll}
-              data-testid="button-select-all"
-            >
-              {selectedAppointments.size === todayAppointments.length ? (
-                <>
-                  <Square className="h-4 w-4 mr-2" />
-                  Deseleccionar Todas
-                </>
-              ) : (
-                <>
-                  <CheckSquare className="h-4 w-4 mr-2" />
-                  Seleccionar Todas
-                </>
-              )}
-            </Button>
+          {selectedAppointments.size > 0 && (
+            <Card className="border-primary">
+              <CardContent className="pt-6">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex items-center gap-2">
+                    <CheckSquare className="h-5 w-5 text-primary" />
+                    <span className="font-medium">
+                      {selectedAppointments.size} cita{selectedAppointments.size !== 1 ? 's' : ''} seleccionada{selectedAppointments.size !== 1 ? 's' : ''}
+                    </span>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => handleBulkAction('complete')} data-testid="button-bulk-complete">
+                      <Check className="h-4 w-4 mr-2" />
+                      Completar
+                    </Button>
+                    <Button variant="outline" size="sm" onClick={() => handleBulkAction('cancel')} data-testid="button-bulk-cancel">
+                      <X className="h-4 w-4 mr-2" />
+                      Cancelar
+                    </Button>
+                    <Button variant="destructive" size="sm" onClick={() => handleBulkAction('delete')} data-testid="button-bulk-delete">
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Eliminar
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
           )}
-        </div>
-        {todayAppointments.length > 0 ? (
-          <div className="space-y-3">
-            {todayAppointments.map(appointment => (
-              <div key={appointment.id} className="flex items-start gap-3">
-                <div className="pt-4">
-                  <Checkbox
-                    checked={selectedAppointments.has(appointment.id)}
-                    onCheckedChange={() => toggleSelectAppointment(appointment.id)}
-                    data-testid={`checkbox-appointment-${appointment.id}`}
-                  />
-                </div>
-                <div className="flex-1">
-                  <AppointmentCard 
-                    id={appointment.id}
-                    patientName={appointment.patientName || 'Paciente Desconocido'}
-                    date={formatDateForCard(appointment.date)}
-                    time={appointment.time}
-                    status={appointment.status}
-                    price={typeof appointment.price === 'string' ? parseFloat(appointment.price) : appointment.price}
-                    onComplete={handleComplete}
-                    onCancel={handleCancel}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="text-center py-16 border rounded-lg bg-card">
-            <p className="text-muted-foreground text-lg">No hay citas para este día</p>
-          </div>
-        )}
-      </div>
 
-      {/* Diálogo de confirmación para acciones en grupo */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2">
+              <CalendarView 
+                selectedDate={selectedDate}
+                onDateSelect={setSelectedDate}
+                appointmentsByDate={appointmentsByDate}
+                dayAppointments={dayAppointmentsForCalendar}
+              />
+            </div>
+
+            <div className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">
+                    {hasDateRangeFilter ? 'Resumen Filtrado' : 'Resumen del Día'}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-muted-foreground">Agendadas</span>
+                      <span className="text-2xl font-bold text-primary" data-testid="count-scheduled">{scheduledCount}</span>
+                    </div>
+                  </div>
+                  <div>
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm text-muted-foreground">Completadas</span>
+                      <span className="text-2xl font-bold text-green-600" data-testid="count-completed">{completedCount}</span>
+                    </div>
+                  </div>
+                  <div className="border-t pt-4">
+                    <div className="flex justify-between items-center">
+                      <span className="text-sm font-medium">Total</span>
+                      <span className="text-2xl font-bold" data-testid="count-total">{todayAppointments.length}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-lg">
+                    {hasDateRangeFilter ? 'Ingresos Filtrados' : 'Ingresos del Día'}
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <div className="text-3xl font-bold text-primary" data-testid="revenue-amount">
+                    S/{dayRevenue.toFixed(2)}
+                  </div>
+                  <p className="text-sm text-muted-foreground mt-1">
+                    De {completedCount} sesiones completadas
+                  </p>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-semibold">
+                {hasDateRangeFilter ? 'Citas Filtradas' : 'Citas del Día'}
+              </h2>
+              {todayAppointments.length > 0 && (
+                <Button variant="outline" size="sm" onClick={toggleSelectAll} data-testid="button-select-all">
+                  {selectedAppointments.size === todayAppointments.length ? (
+                    <><Square className="h-4 w-4 mr-2" />Deseleccionar Todas</>
+                  ) : (
+                    <><CheckSquare className="h-4 w-4 mr-2" />Seleccionar Todas</>
+                  )}
+                </Button>
+              )}
+            </div>
+            {todayAppointments.length > 0 ? (
+              <div className="space-y-3">
+                {todayAppointments.map(appointment => (
+                  <div key={appointment.id} className="flex items-start gap-3">
+                    <div className="pt-4">
+                      <Checkbox
+                        checked={selectedAppointments.has(appointment.id)}
+                        onCheckedChange={() => toggleSelectAppointment(appointment.id)}
+                        data-testid={`checkbox-appointment-${appointment.id}`}
+                      />
+                    </div>
+                    <div className="flex-1">
+                      <AppointmentCard 
+                        id={appointment.id}
+                        patientName={appointment.patientName || 'Paciente Desconocido'}
+                        date={formatDateForCard(appointment.date)}
+                        time={appointment.time}
+                        status={appointment.status}
+                        price={typeof appointment.price === 'string' ? parseFloat(appointment.price) : appointment.price}
+                        therapistName={appointment.therapistName}
+                        therapistColor={appointment.therapistColor}
+                        onComplete={handleComplete}
+                        onCancel={handleCancel}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-16 border rounded-lg bg-card">
+                <p className="text-muted-foreground text-lg">No hay citas para este día</p>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
       <AlertDialog open={showBulkConfirm} onOpenChange={setShowBulkConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>

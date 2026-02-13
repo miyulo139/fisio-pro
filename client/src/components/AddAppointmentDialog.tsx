@@ -8,12 +8,32 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CalendarPlus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { Patient, InsertAppointment } from '@shared/schema';
+import type { Patient, InsertAppointment, Therapist, Appointment } from '@shared/schema';
+
+const WEEKDAY_SLOTS = [
+  '08:00', '08:40', '09:20', '10:00', '10:40', '11:20',
+  '12:00', '12:40', '13:20', '14:00', '14:40', '15:20',
+  '16:00', '16:40', '17:20', '18:00', '18:40', '19:20',
+];
+
+const SATURDAY_SLOTS = [
+  '08:00', '08:40', '09:20', '10:00', '10:40', '11:20', '12:00',
+];
+
+function getTimeSlotsForDate(dateStr: string): string[] {
+  if (!dateStr) return WEEKDAY_SLOTS;
+  const date = new Date(dateStr + 'T12:00:00');
+  const day = date.getDay();
+  if (day === 0) return [];
+  if (day === 6) return SATURDAY_SLOTS;
+  return WEEKDAY_SLOTS;
+}
 
 export default function AddAppointmentDialog() {
   const [open, setOpen] = useState(false);
   const [formData, setFormData] = useState({
     patientId: '',
+    therapistId: '',
     date: '',
     time: '',
     price: 150,
@@ -26,6 +46,24 @@ export default function AddAppointmentDialog() {
     staleTime: 0,
   });
 
+  const { data: therapists = [], isLoading: therapistsLoading } = useQuery<Therapist[]>({
+    queryKey: ['/api/therapists'],
+    enabled: open,
+    staleTime: 0,
+  });
+
+  const { data: existingAppointments = [] } = useQuery<Appointment[]>({
+    queryKey: ['/api/appointments'],
+    enabled: open,
+  });
+
+  const isTimeOccupied = (time: string): boolean => {
+    if (!formData.therapistId || !formData.date) return false;
+    return existingAppointments.some(
+      apt => apt.therapistId === formData.therapistId && apt.date === formData.date && apt.time === time && apt.status !== 'cancelled'
+    );
+  };
+
   const createAppointmentMutation = useMutation({
     mutationFn: async (data: InsertAppointment) => {
       return await apiRequest('POST', '/api/appointments', data);
@@ -37,7 +75,7 @@ export default function AddAppointmentDialog() {
         title: "Cita agendada",
         description: "La cita ha sido creada exitosamente",
       });
-      setFormData({ patientId: '', date: '', time: '', price: 150 });
+      setFormData({ patientId: '', therapistId: '', date: '', time: '', price: 150 });
       setOpen(false);
     },
     onError: () => {
@@ -52,7 +90,7 @@ export default function AddAppointmentDialog() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.patientId || !formData.date || !formData.time) {
+    if (!formData.patientId || !formData.therapistId || !formData.date || !formData.time) {
       toast({
         title: "Error",
         description: "Por favor completa todos los campos",
@@ -63,6 +101,7 @@ export default function AddAppointmentDialog() {
 
     createAppointmentMutation.mutate({
       patientId: formData.patientId,
+      therapistId: formData.therapistId,
       date: formData.date,
       time: formData.time,
       price: formData.price.toString(),
@@ -108,12 +147,42 @@ export default function AddAppointmentDialog() {
             </Select>
           </div>
           <div className="space-y-2">
+            <Label htmlFor="therapist">Terapeuta</Label>
+            <Select
+              value={formData.therapistId}
+              onValueChange={(value) => setFormData({ ...formData, therapistId: value, time: '' })}
+            >
+              <SelectTrigger data-testid="select-therapist">
+                <SelectValue placeholder={therapistsLoading ? "Cargando..." : "Seleccionar terapeuta"} />
+              </SelectTrigger>
+              <SelectContent>
+                {therapistsLoading ? (
+                  <div className="p-2 text-sm text-muted-foreground">Cargando terapeutas...</div>
+                ) : therapists.length === 0 ? (
+                  <div className="p-2 text-sm text-muted-foreground">No hay terapeutas registrados</div>
+                ) : (
+                  therapists.map(therapist => (
+                    <SelectItem key={therapist.id} value={therapist.id}>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="inline-block w-3 h-3 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: therapist.color }}
+                        />
+                        {therapist.name}
+                      </div>
+                    </SelectItem>
+                  ))
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-2">
             <Label htmlFor="date">Fecha</Label>
             <Input
               id="date"
               type="date"
               value={formData.date}
-              onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+              onChange={(e) => setFormData({ ...formData, date: e.target.value, time: '' })}
               required
               data-testid="input-appointment-date"
             />
@@ -128,24 +197,19 @@ export default function AddAppointmentDialog() {
                 <SelectValue placeholder="Seleccionar hora" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="07:00">07:00</SelectItem>
-                <SelectItem value="08:00">08:00</SelectItem>
-                <SelectItem value="09:00">09:00</SelectItem>
-                <SelectItem value="10:00">10:00</SelectItem>
-                <SelectItem value="11:00">11:00</SelectItem>
-                <SelectItem value="12:00">12:00</SelectItem>
-                <SelectItem value="13:00">13:00</SelectItem>
-                <SelectItem value="14:00">14:00</SelectItem>
-                <SelectItem value="15:00">15:00</SelectItem>
-                <SelectItem value="16:00">16:00</SelectItem>
-                <SelectItem value="17:00">17:00</SelectItem>
-                <SelectItem value="18:00">18:00</SelectItem>
-                <SelectItem value="19:00">19:00</SelectItem>
+                {getTimeSlotsForDate(formData.date).map(time => {
+                  const occupied = isTimeOccupied(time);
+                  return (
+                    <SelectItem key={time} value={time} disabled={occupied}>
+                      {time} {occupied && '(Ocupado)'}
+                    </SelectItem>
+                  );
+                })}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="price">Precio ($)</Label>
+            <Label htmlFor="price">Precio (S/)</Label>
             <Input
               id="price"
               type="number"
