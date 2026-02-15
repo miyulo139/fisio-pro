@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import { useQuery, useMutation } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
-import { ChevronLeft, ChevronRight, Clock, Car, Plus, X, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, Clock, Car, Plus, X, Check, CalendarPlus, Trash2 } from "lucide-react";
 import type { ParkingSpot, ParkingReservation, Patient } from '@shared/schema';
 
 const SLOT_DURATION = 40;
@@ -70,21 +70,25 @@ function getTimeSlotsForDate(dateStr: string): string[] {
 
 function formatDateDisplay(dateStr: string): string {
   const date = new Date(dateStr + 'T12:00:00');
-  const dayNames = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-  return `${dayNames[date.getDay()]} ${date.getDate()}/${date.getMonth() + 1}`;
+  const dayNamesLong = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+  return `${dayNamesLong[date.getDay()]} ${date.getDate()}/${date.getMonth() + 1}`;
 }
 
 const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
+interface DateTimeEntry {
+  date: string;
+  times: string[];
+}
+
 export default function ParkingScheduleView() {
   const [weekOffset, setWeekOffset] = useState(0);
   const [showReserveDialog, setShowReserveDialog] = useState(false);
-  const [reserveForm, setReserveForm] = useState({
-    patientId: '',
-    spotId: '',
-    date: '',
-  });
-  const [selectedTimes, setSelectedTimes] = useState<string[]>([]);
+  const [patientId, setPatientId] = useState('');
+  const [spotId, setSpotId] = useState('');
+  const [entries, setEntries] = useState<DateTimeEntry[]>([]);
+  const [addingDate, setAddingDate] = useState('');
+  const [addingTimes, setAddingTimes] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
@@ -125,23 +129,67 @@ export default function ParkingScheduleView() {
     return map;
   }, [reservations]);
 
-  const getOccupiedTimesForSpotAndDate = (spotId: string, date: string): Set<string> => {
+  const getOccupiedTimesForSpotAndDate = (sid: string, date: string): Set<string> => {
     const occupied = new Set<string>();
     reservations
-      .filter(r => r.spotId === spotId && r.date === date && r.status !== 'cancelled')
+      .filter(r => r.spotId === sid && r.date === date && r.status !== 'cancelled')
       .forEach(r => occupied.add(r.time));
     return occupied;
   };
 
-  const toggleTime = (time: string) => {
-    setSelectedTimes(prev =>
+  const availableTimesForAdding = useMemo(() => {
+    if (!spotId || !addingDate) return [];
+    const slots = getTimeSlotsForDate(addingDate);
+    const occupied = getOccupiedTimesForSpotAndDate(spotId, addingDate);
+    const alreadySelected = entries.find(e => e.date === addingDate)?.times || [];
+    return slots.map(time => ({
+      time,
+      available: !occupied.has(time),
+      alreadyAdded: alreadySelected.includes(time),
+    }));
+  }, [spotId, addingDate, reservations, entries]);
+
+  const toggleAddingTime = (time: string) => {
+    setAddingTimes(prev =>
       prev.includes(time) ? prev.filter(t => t !== time) : [...prev, time].sort()
     );
   };
 
+  const addDateTimes = () => {
+    if (!addingDate || addingTimes.length === 0) return;
+
+    setEntries(prev => {
+      const existing = prev.find(e => e.date === addingDate);
+      if (existing) {
+        return prev.map(e =>
+          e.date === addingDate
+            ? { ...e, times: [...new Set([...e.times, ...addingTimes])].sort() }
+            : e
+        );
+      }
+      return [...prev, { date: addingDate, times: [...addingTimes].sort() }].sort((a, b) => a.date.localeCompare(b.date));
+    });
+    setAddingDate('');
+    setAddingTimes([]);
+  };
+
+  const removeEntry = (date: string) => {
+    setEntries(prev => prev.filter(e => e.date !== date));
+  };
+
+  const removeTimeFromEntry = (date: string, time: string) => {
+    setEntries(prev =>
+      prev
+        .map(e => e.date === date ? { ...e, times: e.times.filter(t => t !== time) } : e)
+        .filter(e => e.times.length > 0)
+    );
+  };
+
+  const totalReservations = entries.reduce((sum, e) => sum + e.times.length, 0);
+
   const handleReserve = async () => {
-    if (!reserveForm.patientId || !reserveForm.spotId || !reserveForm.date || selectedTimes.length === 0) {
-      toast({ title: "Completa todos los campos y selecciona al menos un horario", variant: "destructive" });
+    if (!patientId || !spotId || totalReservations === 0) {
+      toast({ title: "Completa todos los campos y agrega al menos un horario", variant: "destructive" });
       return;
     }
 
@@ -149,17 +197,19 @@ export default function ParkingScheduleView() {
     let successCount = 0;
     let errorCount = 0;
 
-    for (const time of selectedTimes) {
-      try {
-        await apiRequest('POST', '/api/parking-reservations', {
-          spotId: reserveForm.spotId,
-          patientId: reserveForm.patientId,
-          date: reserveForm.date,
-          time,
-        });
-        successCount++;
-      } catch {
-        errorCount++;
+    for (const entry of entries) {
+      for (const time of entry.times) {
+        try {
+          await apiRequest('POST', '/api/parking-reservations', {
+            spotId,
+            patientId,
+            date: entry.date,
+            time,
+          });
+          successCount++;
+        } catch {
+          errorCount++;
+        }
       }
     }
 
@@ -170,28 +220,27 @@ export default function ParkingScheduleView() {
       toast({ title: `${successCount} reserva${successCount > 1 ? 's' : ''} creada${successCount > 1 ? 's' : ''} exitosamente` });
     } else {
       toast({
-        title: `${successCount} reserva${successCount > 1 ? 's' : ''} creada${successCount > 1 ? 's' : ''}, ${errorCount} con error`,
+        title: `${successCount} creada${successCount > 1 ? 's' : ''}, ${errorCount} con error`,
         variant: "destructive",
       });
     }
 
     setShowReserveDialog(false);
-    setReserveForm({ patientId: '', spotId: '', date: '' });
-    setSelectedTimes([]);
+    resetDialog();
+  };
+
+  const resetDialog = () => {
+    setPatientId('');
+    setSpotId('');
+    setEntries([]);
+    setAddingDate('');
+    setAddingTimes([]);
   };
 
   const openReserveDialog = () => {
-    setReserveForm({ patientId: '', spotId: '', date: '' });
-    setSelectedTimes([]);
+    resetDialog();
     setShowReserveDialog(true);
   };
-
-  const availableTimesForDialog = useMemo(() => {
-    if (!reserveForm.spotId || !reserveForm.date) return [];
-    const slots = getTimeSlotsForDate(reserveForm.date);
-    const occupied = getOccupiedTimesForSpotAndDate(reserveForm.spotId, reserveForm.date);
-    return slots.map(time => ({ time, available: !occupied.has(time) }));
-  }, [reserveForm.spotId, reserveForm.date, reservations]);
 
   const weekStartStr = weekDates[0].toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   const weekEndStr = weekDates[weekDates.length - 1].toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -335,135 +384,175 @@ export default function ParkingScheduleView() {
       </CardContent>
 
       <Dialog open={showReserveDialog} onOpenChange={setShowReserveDialog}>
-        <DialogContent className="max-w-lg">
+        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Reservar Estacionamiento</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Paciente</Label>
-              <Select value={reserveForm.patientId} onValueChange={v => setReserveForm(prev => ({ ...prev, patientId: v }))}>
-                <SelectTrigger data-testid="select-parking-patient">
-                  <SelectValue placeholder="Seleccionar paciente" />
-                </SelectTrigger>
-                <SelectContent>
-                  {patients.map(p => (
-                    <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Estacionamiento</Label>
-              <Select value={reserveForm.spotId} onValueChange={v => {
-                setReserveForm(prev => ({ ...prev, spotId: v }));
-                setSelectedTimes([]);
-              }}>
-                <SelectTrigger data-testid="select-parking-spot-reserve">
-                  <SelectValue placeholder="Seleccionar estacionamiento" />
-                </SelectTrigger>
-                <SelectContent>
-                  {activeSpots.map(s => (
-                    <SelectItem key={s.id} value={s.id}>
-                      <div className="flex items-center gap-2">
-                        <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
-                        {s.name}
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-2">
-              <Label>Fecha</Label>
-              <Input
-                type="date"
-                value={reserveForm.date}
-                onChange={e => {
-                  setReserveForm(prev => ({ ...prev, date: e.target.value }));
-                  setSelectedTimes([]);
-                }}
-                data-testid="input-parking-date"
-              />
-            </div>
-
-            {reserveForm.spotId && reserveForm.date && (
+            <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <Label>Horarios disponibles - {formatDateDisplay(reserveForm.date)}</Label>
-                  {selectedTimes.length > 0 && (
-                    <Badge variant="secondary" data-testid="badge-selected-count">
-                      {selectedTimes.length} seleccionado{selectedTimes.length > 1 ? 's' : ''}
-                    </Badge>
-                  )}
+                <Label>Paciente</Label>
+                <Select value={patientId} onValueChange={setPatientId}>
+                  <SelectTrigger data-testid="select-parking-patient">
+                    <SelectValue placeholder="Seleccionar paciente" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {patients.map(p => (
+                      <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Estacionamiento</Label>
+                <Select value={spotId} onValueChange={v => { setSpotId(v); setEntries([]); setAddingTimes([]); }}>
+                  <SelectTrigger data-testid="select-parking-spot-reserve">
+                    <SelectValue placeholder="Seleccionar" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeSpots.map(s => (
+                      <SelectItem key={s.id} value={s.id}>
+                        <div className="flex items-center gap-2">
+                          <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: s.color }} />
+                          {s.name}
+                        </div>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {patientId && spotId && (
+              <>
+                <div className="border rounded-md p-3 space-y-3">
+                  <Label className="flex items-center gap-1.5">
+                    <CalendarPlus className="h-4 w-4" />
+                    Agregar fecha y horarios
+                  </Label>
+                  <div className="space-y-2">
+                    <Input
+                      type="date"
+                      value={addingDate}
+                      onChange={e => { setAddingDate(e.target.value); setAddingTimes([]); }}
+                      data-testid="input-parking-date"
+                    />
+                  </div>
+
+                  {addingDate && (() => {
+                    const slotsForDate = getTimeSlotsForDate(addingDate);
+                    if (slotsForDate.length === 0) {
+                      return <p className="text-sm text-muted-foreground">Domingos no hay atención</p>;
+                    }
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs text-muted-foreground">
+                            {formatDateDisplay(addingDate)} - Selecciona horarios
+                          </span>
+                          {addingTimes.length > 0 && (
+                            <Badge variant="secondary" className="text-xs">
+                              {addingTimes.length} seleccionado{addingTimes.length > 1 ? 's' : ''}
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="grid grid-cols-5 gap-1 max-h-[180px] overflow-y-auto">
+                          {availableTimesForAdding.map(({ time, available, alreadyAdded }) => {
+                            const isSelected = addingTimes.includes(time);
+                            const isDisabled = !available || alreadyAdded;
+                            return (
+                              <Button
+                                key={time}
+                                type="button"
+                                variant={isSelected ? 'default' : 'outline'}
+                                size="sm"
+                                disabled={isDisabled}
+                                onClick={() => toggleAddingTime(time)}
+                                className={`text-xs font-mono ${isDisabled ? 'opacity-40' : ''} ${alreadyAdded ? 'line-through' : ''}`}
+                                data-testid={`button-time-${addingDate}-${time}`}
+                              >
+                                {isSelected && <Check className="h-3 w-3 mr-0.5 shrink-0" />}
+                                {time}
+                              </Button>
+                            );
+                          })}
+                        </div>
+                        <div className="flex gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={addingTimes.length === 0}
+                            onClick={addDateTimes}
+                            data-testid="button-add-date-times"
+                          >
+                            <Plus className="h-3 w-3 mr-1" />
+                            Agregar {addingTimes.length > 0 ? `(${addingTimes.length})` : ''}
+                          </Button>
+                          {availableTimesForAdding.filter(t => t.available && !t.alreadyAdded).length > 1 && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setAddingTimes(availableTimesForAdding.filter(t => t.available && !t.alreadyAdded).map(t => t.time))}
+                              data-testid="button-select-all-times"
+                            >
+                              Seleccionar todos
+                            </Button>
+                          )}
+                          {addingTimes.length > 0 && (
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setAddingTimes([])}
+                            >
+                              Limpiar
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </div>
 
-                {availableTimesForDialog.length === 0 ? (
-                  <p className="text-sm text-muted-foreground py-2">No hay horarios disponibles (domingo)</p>
-                ) : (
-                  <div className="grid grid-cols-4 gap-1.5 max-h-[240px] overflow-y-auto p-1">
-                    {availableTimesForDialog.map(({ time, available }) => {
-                      const isSelected = selectedTimes.includes(time);
-                      return (
-                        <Button
-                          key={time}
-                          type="button"
-                          variant={isSelected ? 'default' : 'outline'}
-                          size="sm"
-                          disabled={!available}
-                          onClick={() => toggleTime(time)}
-                          className={`text-xs font-mono ${!available ? 'opacity-40 line-through' : ''}`}
-                          data-testid={`button-time-${time}`}
-                        >
-                          {isSelected && <Check className="h-3 w-3 mr-1 shrink-0" />}
-                          {time}
-                        </Button>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {selectedTimes.length > 0 && (
-                  <div className="flex items-center gap-1 flex-wrap pt-1">
-                    <span className="text-xs text-muted-foreground mr-1">Seleccionados:</span>
-                    {selectedTimes.map(time => (
-                      <Badge key={time} variant="secondary" className="text-xs font-mono gap-1">
-                        {time}
-                        <button onClick={() => toggleTime(time)} className="ml-0.5">
-                          <X className="h-3 w-3" />
-                        </button>
+                {entries.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label>Reservas a crear</Label>
+                      <Badge variant="secondary" data-testid="badge-total-reservations">
+                        {totalReservations} reserva{totalReservations > 1 ? 's' : ''} en {entries.length} día{entries.length > 1 ? 's' : ''}
                       </Badge>
-                    ))}
+                    </div>
+                    <div className="space-y-1.5 max-h-[200px] overflow-y-auto">
+                      {entries.map(entry => (
+                        <div key={entry.date} className="border rounded-md p-2">
+                          <div className="flex items-center justify-between mb-1.5">
+                            <span className="text-sm font-medium">{formatDateDisplay(entry.date)}</span>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => removeEntry(entry.date)}
+                              data-testid={`button-remove-date-${entry.date}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                            </Button>
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {entry.times.map(time => (
+                              <Badge key={time} variant="secondary" className="text-xs font-mono gap-1">
+                                {time}
+                                <button onClick={() => removeTimeFromEntry(entry.date, time)}>
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </Badge>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
-
-                {availableTimesForDialog.filter(t => t.available).length > 1 && (
-                  <div className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSelectedTimes(availableTimesForDialog.filter(t => t.available).map(t => t.time))}
-                      data-testid="button-select-all-times"
-                    >
-                      Seleccionar todos
-                    </Button>
-                    {selectedTimes.length > 0 && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setSelectedTimes([])}
-                        data-testid="button-deselect-all-times"
-                      >
-                        Limpiar selección
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </div>
+              </>
             )}
           </div>
           <DialogFooter>
@@ -472,10 +561,10 @@ export default function ParkingScheduleView() {
             </DialogClose>
             <Button
               onClick={handleReserve}
-              disabled={isSubmitting || selectedTimes.length === 0 || !reserveForm.patientId || !reserveForm.spotId}
+              disabled={isSubmitting || totalReservations === 0 || !patientId || !spotId}
               data-testid="button-confirm-parking-reservation"
             >
-              {isSubmitting ? 'Reservando...' : `Reservar ${selectedTimes.length > 0 ? `(${selectedTimes.length})` : ''}`}
+              {isSubmitting ? 'Reservando...' : `Reservar (${totalReservations})`}
             </Button>
           </DialogFooter>
         </DialogContent>
