@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ChevronLeft, ChevronRight, Clock, Stethoscope, Plus } from "lucide-react";
 import type { MedicalProfessional, MedicalAvailability, MedicalAppointment, Patient } from '@shared/schema';
 
-const SLOT_DURATION = 40;
+const SLOT_DURATION = 15;
 
 function generateTimeSlotsForRange(startTime: string, endTime: string): string[] {
   const slots: string[] = [];

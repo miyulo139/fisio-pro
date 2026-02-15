@@ -65,7 +65,7 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 - **Medical Professionals**: Manage doctors and licensed professionals who provide medical evaluations/diagnostics.
   - Configurable availability schedule per professional (day of week, start/end time)
   - MedicalScheduleView: Weekly grid showing availability and appointments per professional
-  - 1 patient per professional per 40-min slot
+  - 1 patient per professional per 15-min slot
   - Roles: doctor, licensed
 - **Parking System**: 3 parking spots reservable alongside therapy appointments.
   - ParkingScheduleView: Weekly grid showing reservation status per spot
