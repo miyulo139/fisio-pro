@@ -211,6 +211,98 @@ export const insertFaqSchema = createInsertSchema(faqs).omit({
 export type InsertFaq = z.infer<typeof insertFaqSchema>;
 export type Faq = typeof faqs.$inferSelect;
 
+// Medical Professionals table (doctors and licensed professionals for diagnosis)
+export const medicalProfessionals = pgTable("medical_professionals", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  role: text("role").notNull().default("doctor"), // doctor, licensed
+  specialty: text("specialty"),
+  color: text("color").notNull().default("#9B59B6"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertMedicalProfessionalSchema = createInsertSchema(medicalProfessionals).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMedicalProfessional = z.infer<typeof insertMedicalProfessionalSchema>;
+export type MedicalProfessional = typeof medicalProfessionals.$inferSelect;
+
+// Medical Availability table (configurable schedules per professional)
+export const medicalAvailability = pgTable("medical_availability", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  professionalId: varchar("professional_id").notNull().references(() => medicalProfessionals.id, { onDelete: "cascade" }),
+  dayOfWeek: integer("day_of_week").notNull(), // 1=Monday, 2=Tuesday, ..., 6=Saturday
+  startTime: text("start_time").notNull(), // Format: HH:MM
+  endTime: text("end_time").notNull(), // Format: HH:MM
+});
+
+export const insertMedicalAvailabilitySchema = createInsertSchema(medicalAvailability).omit({
+  id: true,
+});
+
+export type InsertMedicalAvailability = z.infer<typeof insertMedicalAvailabilitySchema>;
+export type MedicalAvailability = typeof medicalAvailability.$inferSelect;
+
+// Medical Appointments table (separate from therapy appointments)
+export const medicalAppointments = pgTable("medical_appointments", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  patientId: varchar("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  professionalId: varchar("professional_id").notNull().references(() => medicalProfessionals.id, { onDelete: "cascade" }),
+  date: text("date").notNull(), // Format: YYYY-MM-DD
+  time: text("time").notNull(), // Format: HH:MM
+  status: text("status").notNull().default("scheduled"), // scheduled, completed, cancelled
+  notes: text("notes"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertMedicalAppointmentSchema = createInsertSchema(medicalAppointments).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertMedicalAppointment = z.infer<typeof insertMedicalAppointmentSchema>;
+export type MedicalAppointment = typeof medicalAppointments.$inferSelect;
+
+// Parking Spots table
+export const parkingSpots = pgTable("parking_spots", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(), // e.g., "Estacionamiento 1"
+  color: text("color").notNull().default("#E67E22"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertParkingSpotSchema = createInsertSchema(parkingSpots).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertParkingSpot = z.infer<typeof insertParkingSpotSchema>;
+export type ParkingSpot = typeof parkingSpots.$inferSelect;
+
+// Parking Reservations table (linked to therapy appointments)
+export const parkingReservations = pgTable("parking_reservations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  appointmentId: varchar("appointment_id").references(() => appointments.id, { onDelete: "cascade" }),
+  spotId: varchar("spot_id").notNull().references(() => parkingSpots.id, { onDelete: "cascade" }),
+  patientId: varchar("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
+  date: text("date").notNull(), // Format: YYYY-MM-DD
+  time: text("time").notNull(), // Format: HH:MM
+  status: text("status").notNull().default("reserved"), // reserved, completed, cancelled
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertParkingReservationSchema = createInsertSchema(parkingReservations).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type InsertParkingReservation = z.infer<typeof insertParkingReservationSchema>;
+export type ParkingReservation = typeof parkingReservations.$inferSelect;
+
 // WhatsApp message direction enum
 export const messageDirectionEnum = pgEnum("message_direction", ["inbound", "outbound"]);
 

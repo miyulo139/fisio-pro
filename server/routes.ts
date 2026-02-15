@@ -10,6 +10,11 @@ import {
   insertPatientFeedbackSchema,
   insertFaqSchema,
   insertSessionPackSchema,
+  insertMedicalProfessionalSchema,
+  insertMedicalAvailabilitySchema,
+  insertMedicalAppointmentSchema,
+  insertParkingSpotSchema,
+  insertParkingReservationSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import { sendWhatsAppMessage, isTwilioConnected, getTwilioClient } from "./twilioClient";
@@ -1191,6 +1196,204 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/whatsapp/status-callback", async (req, res) => {
     console.log('WhatsApp status callback:', req.body.MessageStatus, req.body.MessageSid);
     res.sendStatus(200);
+  });
+
+  // ============ MEDICAL PROFESSIONAL ROUTES ============
+
+  app.get("/api/medical-professionals", async (req, res) => {
+    try {
+      const professionals = await storage.getAllMedicalProfessionals();
+      res.json(professionals);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch medical professionals" });
+    }
+  });
+
+  app.post("/api/medical-professionals", async (req, res) => {
+    try {
+      const parsed = insertMedicalProfessionalSchema.parse(req.body);
+      const professional = await storage.createMedicalProfessional(parsed);
+      res.status(201).json(professional);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid medical professional data" });
+    }
+  });
+
+  app.patch("/api/medical-professionals/:id", async (req, res) => {
+    try {
+      const professional = await storage.updateMedicalProfessional(req.params.id, req.body);
+      if (!professional) return res.status(404).json({ error: "Professional not found" });
+      res.json(professional);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update professional" });
+    }
+  });
+
+  app.delete("/api/medical-professionals/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteMedicalProfessional(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "Professional not found" });
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete professional" });
+    }
+  });
+
+  // ============ MEDICAL AVAILABILITY ROUTES ============
+
+  app.get("/api/medical-availability/:professionalId", async (req, res) => {
+    try {
+      const availability = await storage.getMedicalAvailability(req.params.professionalId);
+      res.json(availability);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch availability" });
+    }
+  });
+
+  app.get("/api/medical-availability", async (req, res) => {
+    try {
+      const professionals = await storage.getAllMedicalProfessionals();
+      const allAvailability: Record<string, any[]> = {};
+      for (const p of professionals) {
+        allAvailability[p.id] = await storage.getMedicalAvailability(p.id);
+      }
+      res.json(allAvailability);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch all availability" });
+    }
+  });
+
+  app.put("/api/medical-availability/:professionalId", async (req, res) => {
+    try {
+      const { availabilities } = req.body;
+      const result = await storage.setMedicalAvailability(req.params.professionalId, availabilities || []);
+      res.json(result);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to set availability" });
+    }
+  });
+
+  // ============ MEDICAL APPOINTMENT ROUTES ============
+
+  app.get("/api/medical-appointments", async (req, res) => {
+    try {
+      const appointments = await storage.getAllMedicalAppointments();
+      res.json(appointments);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch medical appointments" });
+    }
+  });
+
+  app.post("/api/medical-appointments", async (req, res) => {
+    try {
+      const parsed = insertMedicalAppointmentSchema.parse(req.body);
+      const appointment = await storage.createMedicalAppointment(parsed);
+      res.status(201).json(appointment);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid medical appointment data" });
+    }
+  });
+
+  app.patch("/api/medical-appointments/:id", async (req, res) => {
+    try {
+      const appointment = await storage.updateMedicalAppointment(req.params.id, req.body);
+      if (!appointment) return res.status(404).json({ error: "Appointment not found" });
+      res.json(appointment);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update appointment" });
+    }
+  });
+
+  app.delete("/api/medical-appointments/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteMedicalAppointment(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "Appointment not found" });
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete appointment" });
+    }
+  });
+
+  // ============ PARKING SPOT ROUTES ============
+
+  app.get("/api/parking-spots", async (req, res) => {
+    try {
+      const spots = await storage.getAllParkingSpots();
+      res.json(spots);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch parking spots" });
+    }
+  });
+
+  app.post("/api/parking-spots", async (req, res) => {
+    try {
+      const parsed = insertParkingSpotSchema.parse(req.body);
+      const spot = await storage.createParkingSpot(parsed);
+      res.status(201).json(spot);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid parking spot data" });
+    }
+  });
+
+  app.patch("/api/parking-spots/:id", async (req, res) => {
+    try {
+      const spot = await storage.updateParkingSpot(req.params.id, req.body);
+      if (!spot) return res.status(404).json({ error: "Parking spot not found" });
+      res.json(spot);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update parking spot" });
+    }
+  });
+
+  app.delete("/api/parking-spots/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteParkingSpot(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "Parking spot not found" });
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete parking spot" });
+    }
+  });
+
+  // ============ PARKING RESERVATION ROUTES ============
+
+  app.get("/api/parking-reservations", async (req, res) => {
+    try {
+      const reservations = await storage.getAllParkingReservations();
+      res.json(reservations);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch parking reservations" });
+    }
+  });
+
+  app.post("/api/parking-reservations", async (req, res) => {
+    try {
+      const parsed = insertParkingReservationSchema.parse(req.body);
+      const reservation = await storage.createParkingReservation(parsed);
+      res.status(201).json(reservation);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid parking reservation data" });
+    }
+  });
+
+  app.patch("/api/parking-reservations/:id", async (req, res) => {
+    try {
+      const reservation = await storage.updateParkingReservation(req.params.id, req.body);
+      if (!reservation) return res.status(404).json({ error: "Reservation not found" });
+      res.json(reservation);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update reservation" });
+    }
+  });
+
+  app.delete("/api/parking-reservations/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteParkingReservation(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "Reservation not found" });
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete reservation" });
+    }
   });
 
   const httpServer = createServer(app);

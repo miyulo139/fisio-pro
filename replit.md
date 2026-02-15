@@ -62,12 +62,23 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
   - Session packs: 10 sessions for S/1,500 (individual session S/150)
   - Personality: Acts as "guIA", a warm human-like receptionist (uses tuteo, natural expressions)
   - Working hours: Mon-Sat, 7:00 AM - 7:00 PM (Peru timezone UTC-5)
-- **Configuración page**: Admin panel for FAQ management (CRUD, toggle active/inactive, categories)
+- **Medical Professionals**: Manage doctors and licensed professionals who provide medical evaluations/diagnostics.
+  - Configurable availability schedule per professional (day of week, start/end time)
+  - MedicalScheduleView: Weekly grid showing availability and appointments per professional
+  - 1 patient per professional per 40-min slot
+  - Roles: doctor, licensed
+- **Parking System**: 3 parking spots reservable alongside therapy appointments.
+  - ParkingScheduleView: Weekly grid showing reservation status per spot
+  - Parking reservation checkbox in appointment creation dialog
+  - 1 reservation per spot per 40-min slot
+  - Linked to therapy appointments via appointmentId FK
+- **Configuración page**: Admin panel for FAQ management (CRUD, toggle active/inactive, categories), medical professionals management (CRUD + availability schedule editor), parking spots management (CRUD)
+- **Citas page tabs**: Fisioterapia | Médicos | Estacionamiento tab switcher
 - **WhatsApp page**: View all patient conversations, read message history, send manual replies
 
 #### System Design Choices
 - **Backend Architecture**: PostgreSQL with Drizzle ORM.
-- **Database Schema**: Eleven main tables: `patients`, `therapists`, `appointments` (with therapistId FK), `exercises`, `patient_exercises`, `patient_feedback`, `google_calendar_settings`, `session_packs`, `faqs`, `whatsapp_conversations`, `whatsapp_messages`.
+- **Database Schema**: Fifteen main tables: `patients`, `therapists`, `appointments` (with therapistId FK), `exercises`, `patient_exercises`, `patient_feedback`, `google_calendar_settings`, `session_packs`, `faqs`, `whatsapp_conversations`, `whatsapp_messages`, `medical_professionals`, `medical_availability`, `medical_appointments`, `parking_spots`, `parking_reservations`.
 - **API Endpoints**: Comprehensive RESTful API for CRUD operations on patients, therapists, appointments, exercises, patient-exercise assignments, patient feedback, FAQs, session packs, and WhatsApp conversations. Dedicated endpoints for dashboard statistics, feedback statistics, Google Calendar OAuth, and Twilio WhatsApp webhook.
   - Therapist Endpoints: `GET/POST /api/therapists`, `GET/PATCH/DELETE /api/therapists/:id`
 - **Frontend-Backend Integration**: TanStack Query for data fetching with automatic caching. Optimized mutations for patient details (e.g., `updateNotesMutation` invalidates only patient history, `updatePaymentMutation` invalidates patient history and dashboard). Zod for validation on both frontend and backend.

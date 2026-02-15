@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,13 +6,30 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, MessageCircle, HelpCircle, ToggleLeft, ToggleRight, UserCog } from "lucide-react";
-import type { Faq, Therapist } from "@shared/schema";
+import { Plus, Pencil, Trash2, MessageCircle, HelpCircle, ToggleLeft, ToggleRight, UserCog, Stethoscope, Car, Clock } from "lucide-react";
+import type { Faq, Therapist, MedicalProfessional, MedicalAvailability, ParkingSpot } from "@shared/schema";
 
 const FAQ_CATEGORIES = ["General", "Precios", "Servicios", "Horarios", "Tratamientos", "Ubicación"];
+
+const DAY_NAMES: Record<number, string> = {
+  1: "Lunes",
+  2: "Martes",
+  3: "Miércoles",
+  4: "Jueves",
+  5: "Viernes",
+  6: "Sábado",
+};
+
+interface AvailabilityEntry {
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  enabled: boolean;
+}
 
 export default function Configuracion() {
   const { toast } = useToast();
@@ -23,6 +40,17 @@ export default function Configuracion() {
   const [showTherapistDialog, setShowTherapistDialog] = useState(false);
   const [editingTherapist, setEditingTherapist] = useState<Therapist | null>(null);
   const [therapistForm, setTherapistForm] = useState({ name: "", specialty: "", color: "#64B6AC" });
+
+  const [showProfessionalDialog, setShowProfessionalDialog] = useState(false);
+  const [editingProfessional, setEditingProfessional] = useState<MedicalProfessional | null>(null);
+  const [professionalForm, setProfessionalForm] = useState({ name: "", role: "doctor", specialty: "", color: "#9B59B6" });
+  const [availabilityForm, setAvailabilityForm] = useState<AvailabilityEntry[]>(
+    [1, 2, 3, 4, 5, 6].map(d => ({ dayOfWeek: d, startTime: "09:00", endTime: "17:00", enabled: false }))
+  );
+
+  const [showParkingDialog, setShowParkingDialog] = useState(false);
+  const [editingParking, setEditingParking] = useState<ParkingSpot | null>(null);
+  const [parkingForm, setParkingForm] = useState({ name: "", color: "#E67E22" });
 
   const { data: faqsList = [], isLoading } = useQuery<Faq[]>({
     queryKey: ["/api/faqs"],
@@ -35,6 +63,35 @@ export default function Configuracion() {
   const { data: therapistsList = [], isLoading: isLoadingTherapists } = useQuery<Therapist[]>({
     queryKey: ["/api/therapists"],
   });
+
+  const { data: professionalsList = [], isLoading: isLoadingProfessionals } = useQuery<MedicalProfessional[]>({
+    queryKey: ["/api/medical-professionals"],
+  });
+
+  const { data: parkingList = [], isLoading: isLoadingParking } = useQuery<ParkingSpot[]>({
+    queryKey: ["/api/parking-spots"],
+  });
+
+  const { data: currentAvailability } = useQuery<MedicalAvailability[]>({
+    queryKey: ["/api/medical-availability", editingProfessional?.id],
+    enabled: !!editingProfessional,
+  });
+
+  useEffect(() => {
+    if (currentAvailability && editingProfessional) {
+      setAvailabilityForm(
+        [1, 2, 3, 4, 5, 6].map(d => {
+          const existing = currentAvailability.find(a => a.dayOfWeek === d);
+          return {
+            dayOfWeek: d,
+            startTime: existing?.startTime || "09:00",
+            endTime: existing?.endTime || "17:00",
+            enabled: !!existing,
+          };
+        })
+      );
+    }
+  }, [currentAvailability, editingProfessional]);
 
   const createFaqMutation = useMutation({
     mutationFn: (data: { question: string; answer: string; category: string }) =>
@@ -106,6 +163,79 @@ export default function Configuracion() {
     },
   });
 
+  const createProfessionalMutation = useMutation({
+    mutationFn: (data: { name: string; role: string; specialty?: string; color: string }) =>
+      apiRequest("POST", "/api/medical-professionals", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/medical-professionals"] });
+      setShowProfessionalDialog(false);
+      resetProfessionalForm();
+      toast({ title: "Profesional médico creado exitosamente" });
+    },
+  });
+
+  const updateProfessionalMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<MedicalProfessional> }) =>
+      apiRequest("PATCH", `/api/medical-professionals/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/medical-professionals"] });
+      setShowProfessionalDialog(false);
+      setEditingProfessional(null);
+      resetProfessionalForm();
+      toast({ title: "Profesional médico actualizado exitosamente" });
+    },
+  });
+
+  const deleteProfessionalMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/medical-professionals/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/medical-professionals"] });
+      toast({ title: "Profesional médico eliminado" });
+    },
+  });
+
+  const saveAvailabilityMutation = useMutation({
+    mutationFn: ({ professionalId, availabilities }: { professionalId: string; availabilities: { dayOfWeek: number; startTime: string; endTime: string }[] }) =>
+      apiRequest("PUT", `/api/medical-availability/${professionalId}`, { availabilities }),
+    onSuccess: () => {
+      if (editingProfessional) {
+        queryClient.invalidateQueries({ queryKey: ["/api/medical-availability", editingProfessional.id] });
+      }
+      toast({ title: "Disponibilidad actualizada exitosamente" });
+    },
+  });
+
+  const createParkingMutation = useMutation({
+    mutationFn: (data: { name: string; color: string }) =>
+      apiRequest("POST", "/api/parking-spots", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/parking-spots"] });
+      setShowParkingDialog(false);
+      resetParkingForm();
+      toast({ title: "Estacionamiento creado exitosamente" });
+    },
+  });
+
+  const updateParkingMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<ParkingSpot> }) =>
+      apiRequest("PATCH", `/api/parking-spots/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/parking-spots"] });
+      setShowParkingDialog(false);
+      setEditingParking(null);
+      resetParkingForm();
+      toast({ title: "Estacionamiento actualizado exitosamente" });
+    },
+  });
+
+  const deleteParkingMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/parking-spots/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/parking-spots"] });
+      toast({ title: "Estacionamiento eliminado" });
+    },
+  });
+
   function resetTherapistForm() {
     setTherapistForm({ name: "", specialty: "", color: "#64B6AC" });
     setEditingTherapist(null);
@@ -138,6 +268,85 @@ export default function Configuracion() {
       updateTherapistMutation.mutate({ id: editingTherapist.id, data });
     } else {
       createTherapistMutation.mutate(data);
+    }
+  }
+
+  function resetProfessionalForm() {
+    setProfessionalForm({ name: "", role: "doctor", specialty: "", color: "#9B59B6" });
+    setAvailabilityForm(
+      [1, 2, 3, 4, 5, 6].map(d => ({ dayOfWeek: d, startTime: "09:00", endTime: "17:00", enabled: false }))
+    );
+    setEditingProfessional(null);
+  }
+
+  function openEditProfessionalDialog(professional: MedicalProfessional) {
+    setEditingProfessional(professional);
+    setProfessionalForm({ name: professional.name, role: professional.role, specialty: professional.specialty || "", color: professional.color });
+    setShowProfessionalDialog(true);
+  }
+
+  function openCreateProfessionalDialog() {
+    resetProfessionalForm();
+    setShowProfessionalDialog(true);
+  }
+
+  function handleSaveProfessional() {
+    if (!professionalForm.name.trim()) {
+      toast({ title: "El nombre es obligatorio", variant: "destructive" });
+      return;
+    }
+
+    const data = {
+      name: professionalForm.name,
+      role: professionalForm.role,
+      specialty: professionalForm.specialty || undefined,
+      color: professionalForm.color,
+    };
+
+    if (editingProfessional) {
+      updateProfessionalMutation.mutate({ id: editingProfessional.id, data });
+      const enabledDays = availabilityForm.filter(a => a.enabled).map(a => ({
+        dayOfWeek: a.dayOfWeek,
+        startTime: a.startTime,
+        endTime: a.endTime,
+      }));
+      saveAvailabilityMutation.mutate({ professionalId: editingProfessional.id, availabilities: enabledDays });
+    } else {
+      createProfessionalMutation.mutate(data);
+    }
+  }
+
+  function resetParkingForm() {
+    setParkingForm({ name: "", color: "#E67E22" });
+    setEditingParking(null);
+  }
+
+  function openEditParkingDialog(spot: ParkingSpot) {
+    setEditingParking(spot);
+    setParkingForm({ name: spot.name, color: spot.color });
+    setShowParkingDialog(true);
+  }
+
+  function openCreateParkingDialog() {
+    resetParkingForm();
+    setShowParkingDialog(true);
+  }
+
+  function handleSaveParking() {
+    if (!parkingForm.name.trim()) {
+      toast({ title: "El nombre es obligatorio", variant: "destructive" });
+      return;
+    }
+
+    const data = {
+      name: parkingForm.name,
+      color: parkingForm.color,
+    };
+
+    if (editingParking) {
+      updateParkingMutation.mutate({ id: editingParking.id, data });
+    } else {
+      createParkingMutation.mutate(data);
     }
   }
 
@@ -298,6 +507,144 @@ export default function Configuracion() {
                         }
                       }}
                       data-testid={`button-delete-therapist-${therapist.id}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <CardTitle>Profesionales Médicos</CardTitle>
+          <Button onClick={openCreateProfessionalDialog} data-testid="button-add-professional">
+            <Plus className="h-4 w-4 mr-2" />
+            Agregar Profesional
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {isLoadingProfessionals ? (
+            <p className="text-muted-foreground text-center py-8">Cargando...</p>
+          ) : professionalsList.length === 0 ? (
+            <div className="text-center py-12">
+              <Stethoscope className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <p className="text-muted-foreground">No hay profesionales médicos registrados</p>
+              <p className="text-sm text-muted-foreground mt-1">Agrega profesionales médicos para gestionar citas de diagnóstico</p>
+              <Button onClick={openCreateProfessionalDialog} className="mt-4" variant="outline">
+                <Plus className="h-4 w-4 mr-2" />
+                Crear primer profesional
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {professionalsList.map((professional) => (
+                <div
+                  key={professional.id}
+                  className={`flex items-center gap-3 p-4 rounded-lg border ${professional.isActive === 1 ? 'bg-card' : 'bg-muted/50 opacity-60'}`}
+                  data-testid={`professional-item-${professional.id}`}
+                >
+                  <div
+                    className="w-4 h-4 rounded-full shrink-0"
+                    style={{ backgroundColor: professional.color }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium" data-testid={`text-professional-name-${professional.id}`}>{professional.name}</p>
+                    <div className="flex items-center gap-2 mt-1 flex-wrap">
+                      <Badge variant="secondary" className="text-xs" data-testid={`badge-professional-role-${professional.id}`}>
+                        {professional.role === "doctor" ? "Doctor" : "Licenciado"}
+                      </Badge>
+                      {professional.specialty && (
+                        <span className="text-sm text-muted-foreground" data-testid={`text-professional-specialty-${professional.id}`}>{professional.specialty}</span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => openEditProfessionalDialog(professional)}
+                      data-testid={`button-edit-professional-${professional.id}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => {
+                        if (confirm("¿Estás seguro de eliminar este profesional médico?")) {
+                          deleteProfessionalMutation.mutate(professional.id);
+                        }
+                      }}
+                      data-testid={`button-delete-professional-${professional.id}`}
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <CardTitle>Estacionamientos</CardTitle>
+          <Button onClick={openCreateParkingDialog} data-testid="button-add-parking">
+            <Plus className="h-4 w-4 mr-2" />
+            Agregar Estacionamiento
+          </Button>
+        </CardHeader>
+        <CardContent>
+          {isLoadingParking ? (
+            <p className="text-muted-foreground text-center py-8">Cargando...</p>
+          ) : parkingList.length === 0 ? (
+            <div className="text-center py-12">
+              <Car className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+              <p className="text-muted-foreground">No hay estacionamientos registrados</p>
+              <p className="text-sm text-muted-foreground mt-1">Agrega estacionamientos para gestionar las reservas</p>
+              <Button onClick={openCreateParkingDialog} className="mt-4" variant="outline">
+                <Plus className="h-4 w-4 mr-2" />
+                Crear primer estacionamiento
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {parkingList.map((spot) => (
+                <div
+                  key={spot.id}
+                  className={`flex items-center gap-3 p-4 rounded-lg border ${spot.isActive === 1 ? 'bg-card' : 'bg-muted/50 opacity-60'}`}
+                  data-testid={`parking-item-${spot.id}`}
+                >
+                  <div
+                    className="w-4 h-4 rounded-full shrink-0"
+                    style={{ backgroundColor: spot.color }}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-medium" data-testid={`text-parking-name-${spot.id}`}>{spot.name}</p>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => openEditParkingDialog(spot)}
+                      data-testid={`button-edit-parking-${spot.id}`}
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => {
+                        if (confirm("¿Estás seguro de eliminar este estacionamiento?")) {
+                          deleteParkingMutation.mutate(spot.id);
+                        }
+                      }}
+                      data-testid={`button-delete-parking-${spot.id}`}
                     >
                       <Trash2 className="h-4 w-4 text-destructive" />
                     </Button>
@@ -487,6 +834,163 @@ export default function Configuracion() {
               data-testid="button-save-therapist"
             >
               {createTherapistMutation.isPending || updateTherapistMutation.isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showProfessionalDialog} onOpenChange={(open) => {
+        setShowProfessionalDialog(open);
+        if (!open) {
+          setEditingProfessional(null);
+        }
+      }}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>{editingProfessional ? "Editar Profesional Médico" : "Nuevo Profesional Médico"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Nombre</label>
+              <Input
+                value={professionalForm.name}
+                onChange={(e) => setProfessionalForm(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="Ej: Dr. Carlos López"
+                data-testid="input-professional-name"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Rol</label>
+              <Select value={professionalForm.role} onValueChange={(v) => setProfessionalForm(prev => ({ ...prev, role: v }))}>
+                <SelectTrigger data-testid="select-professional-role">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="doctor">Doctor</SelectItem>
+                  <SelectItem value="licensed">Licenciado</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div>
+              <label className="text-sm font-medium">Especialidad</label>
+              <Input
+                value={professionalForm.specialty}
+                onChange={(e) => setProfessionalForm(prev => ({ ...prev, specialty: e.target.value }))}
+                placeholder="Ej: Medicina Física y Rehabilitación"
+                data-testid="input-professional-specialty"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Color</label>
+              <Input
+                type="color"
+                value={professionalForm.color}
+                onChange={(e) => setProfessionalForm(prev => ({ ...prev, color: e.target.value }))}
+                data-testid="input-professional-color"
+              />
+            </div>
+            {editingProfessional && (
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <Clock className="h-4 w-4 text-muted-foreground" />
+                  <label className="text-sm font-medium">Disponibilidad Semanal</label>
+                </div>
+                <div className="space-y-3">
+                  {availabilityForm.map((entry, index) => (
+                    <div key={entry.dayOfWeek} className="flex items-center gap-3" data-testid={`availability-day-${entry.dayOfWeek}`}>
+                      <div className="flex items-center gap-2 min-w-[120px]">
+                        <Checkbox
+                          checked={entry.enabled}
+                          onCheckedChange={(checked) => {
+                            const updated = [...availabilityForm];
+                            updated[index] = { ...updated[index], enabled: !!checked };
+                            setAvailabilityForm(updated);
+                          }}
+                          data-testid={`checkbox-day-${entry.dayOfWeek}`}
+                        />
+                        <span className="text-sm">{DAY_NAMES[entry.dayOfWeek]}</span>
+                      </div>
+                      <Input
+                        type="time"
+                        value={entry.startTime}
+                        onChange={(e) => {
+                          const updated = [...availabilityForm];
+                          updated[index] = { ...updated[index], startTime: e.target.value };
+                          setAvailabilityForm(updated);
+                        }}
+                        disabled={!entry.enabled}
+                        className="w-[120px]"
+                        data-testid={`input-start-time-${entry.dayOfWeek}`}
+                      />
+                      <span className="text-sm text-muted-foreground">a</span>
+                      <Input
+                        type="time"
+                        value={entry.endTime}
+                        onChange={(e) => {
+                          const updated = [...availabilityForm];
+                          updated[index] = { ...updated[index], endTime: e.target.value };
+                          setAvailabilityForm(updated);
+                        }}
+                        disabled={!entry.enabled}
+                        className="w-[120px]"
+                        data-testid={`input-end-time-${entry.dayOfWeek}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" data-testid="button-cancel-professional">Cancelar</Button>
+            </DialogClose>
+            <Button
+              onClick={handleSaveProfessional}
+              disabled={createProfessionalMutation.isPending || updateProfessionalMutation.isPending || saveAvailabilityMutation.isPending}
+              data-testid="button-save-professional"
+            >
+              {createProfessionalMutation.isPending || updateProfessionalMutation.isPending || saveAvailabilityMutation.isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showParkingDialog} onOpenChange={setShowParkingDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingParking ? "Editar Estacionamiento" : "Nuevo Estacionamiento"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Nombre</label>
+              <Input
+                value={parkingForm.name}
+                onChange={(e) => setParkingForm(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="Ej: Estacionamiento 1"
+                data-testid="input-parking-name"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Color</label>
+              <Input
+                type="color"
+                value={parkingForm.color}
+                onChange={(e) => setParkingForm(prev => ({ ...prev, color: e.target.value }))}
+                data-testid="input-parking-color"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" data-testid="button-cancel-parking">Cancelar</Button>
+            </DialogClose>
+            <Button
+              onClick={handleSaveParking}
+              disabled={createParkingMutation.isPending || updateParkingMutation.isPending}
+              data-testid="button-save-parking"
+            >
+              {createParkingMutation.isPending || updateParkingMutation.isPending ? "Guardando..." : "Guardar"}
             </Button>
           </DialogFooter>
         </DialogContent>

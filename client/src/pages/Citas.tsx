@@ -4,6 +4,8 @@ import { queryClient, apiRequest } from '@/lib/queryClient';
 import AppointmentCard from '@/components/AppointmentCard';
 import CalendarView from '@/components/CalendarView';
 import WeeklyScheduleView from '@/components/WeeklyScheduleView';
+import MedicalScheduleView from '@/components/MedicalScheduleView';
+import ParkingScheduleView from '@/components/ParkingScheduleView';
 import AddAppointmentDialog from '@/components/AddAppointmentDialog';
 import AddMultipleAppointmentsDialog from '@/components/AddMultipleAppointmentsDialog';
 import GoogleCalendarConnect from '@/components/GoogleCalendarConnect';
@@ -23,7 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Check, X, Trash2, Filter, CheckSquare, Square, CalendarDays, CalendarRange } from "lucide-react";
+import { Check, X, Trash2, Filter, CheckSquare, Square, CalendarDays, CalendarRange, Stethoscope, Car } from "lucide-react";
 import type { Appointment, Patient, Therapist } from '@shared/schema';
 
 interface AppointmentWithPatient extends Appointment {
@@ -33,8 +35,10 @@ interface AppointmentWithPatient extends Appointment {
 }
 
 type ViewMode = 'weekly' | 'daily';
+type ScheduleTab = 'fisioterapia' | 'medicos' | 'estacionamiento';
 
 export default function Citas() {
+  const [scheduleTab, setScheduleTab] = useState<ScheduleTab>('fisioterapia');
   const [viewMode, setViewMode] = useState<ViewMode>('weekly');
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   const [filterPatient, setFilterPatient] = useState<string>('all');
@@ -263,36 +267,76 @@ export default function Citas() {
           <p className="text-muted-foreground mt-2 text-lg">Gestiona las citas y horarios del centro</p>
         </div>
         <div className="flex gap-3 flex-wrap">
-          <div className="flex border rounded-md overflow-visible">
-            <Button
-              variant={viewMode === 'weekly' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setViewMode('weekly')}
-              className="rounded-none rounded-l-md"
-              data-testid="button-view-weekly"
-            >
-              <CalendarRange className="h-4 w-4 mr-1" />
-              Semanal
-            </Button>
-            <Button
-              variant={viewMode === 'daily' ? 'default' : 'ghost'}
-              size="sm"
-              onClick={() => setViewMode('daily')}
-              className="rounded-none rounded-r-md"
-              data-testid="button-view-daily"
-            >
-              <CalendarDays className="h-4 w-4 mr-1" />
-              Diario
-            </Button>
-          </div>
-          <AddAppointmentDialog />
-          <AddMultipleAppointmentsDialog />
+          {scheduleTab === 'fisioterapia' && (
+            <>
+              <div className="flex border rounded-md overflow-visible">
+                <Button
+                  variant={viewMode === 'weekly' ? 'default' : 'ghost'}
+                  size="sm"
+                  onClick={() => setViewMode('weekly')}
+                  className="rounded-none rounded-l-md"
+                  data-testid="button-view-weekly"
+                >
+                  <CalendarRange className="h-4 w-4 mr-1" />
+                  Semanal
+                </Button>
+                <Button
+                  variant={viewMode === 'daily' ? 'default' : 'ghost'}
+                  size="sm"
+                  onClick={() => setViewMode('daily')}
+                  className="rounded-none rounded-r-md"
+                  data-testid="button-view-daily"
+                >
+                  <CalendarDays className="h-4 w-4 mr-1" />
+                  Diario
+                </Button>
+              </div>
+              <AddAppointmentDialog />
+              <AddMultipleAppointmentsDialog />
+            </>
+          )}
         </div>
       </div>
 
-      <GoogleCalendarConnect />
+      <div className="flex border rounded-md overflow-visible w-fit">
+        <Button
+          variant={scheduleTab === 'fisioterapia' ? 'default' : 'ghost'}
+          size="sm"
+          onClick={() => setScheduleTab('fisioterapia')}
+          className="rounded-none rounded-l-md"
+          data-testid="button-tab-fisioterapia"
+        >
+          <CalendarRange className="h-4 w-4 mr-1" />
+          Fisioterapia
+        </Button>
+        <Button
+          variant={scheduleTab === 'medicos' ? 'default' : 'ghost'}
+          size="sm"
+          onClick={() => setScheduleTab('medicos')}
+          className="rounded-none"
+          data-testid="button-tab-medicos"
+        >
+          <Stethoscope className="h-4 w-4 mr-1" />
+          Médicos
+        </Button>
+        <Button
+          variant={scheduleTab === 'estacionamiento' ? 'default' : 'ghost'}
+          size="sm"
+          onClick={() => setScheduleTab('estacionamiento')}
+          className="rounded-none rounded-r-md"
+          data-testid="button-tab-estacionamiento"
+        >
+          <Car className="h-4 w-4 mr-1" />
+          Estacionamiento
+        </Button>
+      </div>
 
-      {viewMode === 'weekly' ? (
+      {scheduleTab === 'fisioterapia' && <GoogleCalendarConnect />}
+
+      {scheduleTab === 'medicos' && <MedicalScheduleView />}
+      {scheduleTab === 'estacionamiento' && <ParkingScheduleView />}
+
+      {scheduleTab === 'fisioterapia' && (viewMode === 'weekly' ? (
         <WeeklyScheduleView
           appointments={appointments}
           therapists={therapists}
@@ -519,7 +563,7 @@ export default function Citas() {
             )}
           </div>
         </>
-      )}
+      ))}
 
       <AlertDialog open={showBulkConfirm} onOpenChange={setShowBulkConfirm}>
         <AlertDialogContent>

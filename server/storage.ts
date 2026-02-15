@@ -24,6 +24,16 @@ import {
   type InsertWhatsappConversation,
   type WhatsappMessage,
   type InsertWhatsappMessage,
+  type MedicalProfessional,
+  type InsertMedicalProfessional,
+  type MedicalAvailability,
+  type InsertMedicalAvailability,
+  type MedicalAppointment,
+  type InsertMedicalAppointment,
+  type ParkingSpot,
+  type InsertParkingSpot,
+  type ParkingReservation,
+  type InsertParkingReservation,
   users,
   patients,
   therapists,
@@ -36,6 +46,11 @@ import {
   sessionPacks,
   whatsappConversations,
   whatsappMessages,
+  medicalProfessionals,
+  medicalAvailability,
+  medicalAppointments,
+  parkingSpots,
+  parkingReservations,
 } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 
@@ -120,6 +135,38 @@ export interface IStorage {
 
   // Patient lookup by phone
   getPatientByPhone(phone: string): Promise<Patient | undefined>;
+
+  // Medical Professional methods
+  getAllMedicalProfessionals(): Promise<MedicalProfessional[]>;
+  getMedicalProfessional(id: string): Promise<MedicalProfessional | undefined>;
+  createMedicalProfessional(professional: InsertMedicalProfessional): Promise<MedicalProfessional>;
+  updateMedicalProfessional(id: string, professional: Partial<InsertMedicalProfessional>): Promise<MedicalProfessional | undefined>;
+  deleteMedicalProfessional(id: string): Promise<boolean>;
+
+  // Medical Availability methods
+  getMedicalAvailability(professionalId: string): Promise<MedicalAvailability[]>;
+  setMedicalAvailability(professionalId: string, availabilities: Omit<InsertMedicalAvailability, 'professionalId'>[]): Promise<MedicalAvailability[]>;
+
+  // Medical Appointment methods
+  getAllMedicalAppointments(): Promise<MedicalAppointment[]>;
+  createMedicalAppointment(appointment: InsertMedicalAppointment): Promise<MedicalAppointment>;
+  updateMedicalAppointment(id: string, appointment: Partial<InsertMedicalAppointment>): Promise<MedicalAppointment | undefined>;
+  deleteMedicalAppointment(id: string): Promise<boolean>;
+
+  // Parking Spot methods
+  getAllParkingSpots(): Promise<ParkingSpot[]>;
+  getParkingSpot(id: string): Promise<ParkingSpot | undefined>;
+  createParkingSpot(spot: InsertParkingSpot): Promise<ParkingSpot>;
+  updateParkingSpot(id: string, spot: Partial<InsertParkingSpot>): Promise<ParkingSpot | undefined>;
+  deleteParkingSpot(id: string): Promise<boolean>;
+
+  // Parking Reservation methods
+  getAllParkingReservations(): Promise<ParkingReservation[]>;
+  getParkingReservationsByAppointment(appointmentId: string): Promise<ParkingReservation[]>;
+  createParkingReservation(reservation: InsertParkingReservation): Promise<ParkingReservation>;
+  updateParkingReservation(id: string, reservation: Partial<InsertParkingReservation>): Promise<ParkingReservation | undefined>;
+  deleteParkingReservation(id: string): Promise<boolean>;
+  deleteParkingReservationsByAppointment(appointmentId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -469,6 +516,121 @@ export class DatabaseStorage implements IStorage {
     const result = await db.select().from(patients)
       .where(sql`REPLACE(REPLACE(REPLACE(${patients.phone}, '+', ''), '-', ''), ' ', '') LIKE ${'%' + cleanPhone.slice(-9)}`);
     return result[0];
+  }
+
+  // Medical Professional methods
+  async getAllMedicalProfessionals(): Promise<MedicalProfessional[]> {
+    return await db.select().from(medicalProfessionals).orderBy(medicalProfessionals.name);
+  }
+
+  async getMedicalProfessional(id: string): Promise<MedicalProfessional | undefined> {
+    const result = await db.select().from(medicalProfessionals).where(eq(medicalProfessionals.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createMedicalProfessional(professional: InsertMedicalProfessional): Promise<MedicalProfessional> {
+    const result = await db.insert(medicalProfessionals).values(professional).returning();
+    return result[0];
+  }
+
+  async updateMedicalProfessional(id: string, professional: Partial<InsertMedicalProfessional>): Promise<MedicalProfessional | undefined> {
+    const result = await db.update(medicalProfessionals).set(professional).where(eq(medicalProfessionals.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteMedicalProfessional(id: string): Promise<boolean> {
+    const result = await db.delete(medicalProfessionals).where(eq(medicalProfessionals.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Medical Availability methods
+  async getMedicalAvailability(professionalId: string): Promise<MedicalAvailability[]> {
+    return await db.select().from(medicalAvailability)
+      .where(eq(medicalAvailability.professionalId, professionalId))
+      .orderBy(medicalAvailability.dayOfWeek);
+  }
+
+  async setMedicalAvailability(professionalId: string, availabilities: Omit<InsertMedicalAvailability, 'professionalId'>[]): Promise<MedicalAvailability[]> {
+    await db.delete(medicalAvailability).where(eq(medicalAvailability.professionalId, professionalId));
+    if (availabilities.length === 0) return [];
+    const values = availabilities.map(a => ({ ...a, professionalId }));
+    const result = await db.insert(medicalAvailability).values(values).returning();
+    return result;
+  }
+
+  // Medical Appointment methods
+  async getAllMedicalAppointments(): Promise<MedicalAppointment[]> {
+    return await db.select().from(medicalAppointments).orderBy(desc(medicalAppointments.date), medicalAppointments.time);
+  }
+
+  async createMedicalAppointment(appointment: InsertMedicalAppointment): Promise<MedicalAppointment> {
+    const result = await db.insert(medicalAppointments).values(appointment).returning();
+    return result[0];
+  }
+
+  async updateMedicalAppointment(id: string, appointment: Partial<InsertMedicalAppointment>): Promise<MedicalAppointment | undefined> {
+    const result = await db.update(medicalAppointments).set(appointment).where(eq(medicalAppointments.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteMedicalAppointment(id: string): Promise<boolean> {
+    const result = await db.delete(medicalAppointments).where(eq(medicalAppointments.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Parking Spot methods
+  async getAllParkingSpots(): Promise<ParkingSpot[]> {
+    return await db.select().from(parkingSpots).orderBy(parkingSpots.name);
+  }
+
+  async getParkingSpot(id: string): Promise<ParkingSpot | undefined> {
+    const result = await db.select().from(parkingSpots).where(eq(parkingSpots.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createParkingSpot(spot: InsertParkingSpot): Promise<ParkingSpot> {
+    const result = await db.insert(parkingSpots).values(spot).returning();
+    return result[0];
+  }
+
+  async updateParkingSpot(id: string, spot: Partial<InsertParkingSpot>): Promise<ParkingSpot | undefined> {
+    const result = await db.update(parkingSpots).set(spot).where(eq(parkingSpots.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteParkingSpot(id: string): Promise<boolean> {
+    const result = await db.delete(parkingSpots).where(eq(parkingSpots.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Parking Reservation methods
+  async getAllParkingReservations(): Promise<ParkingReservation[]> {
+    return await db.select().from(parkingReservations).orderBy(desc(parkingReservations.date), parkingReservations.time);
+  }
+
+  async getParkingReservationsByAppointment(appointmentId: string): Promise<ParkingReservation[]> {
+    return await db.select().from(parkingReservations)
+      .where(eq(parkingReservations.appointmentId, appointmentId));
+  }
+
+  async createParkingReservation(reservation: InsertParkingReservation): Promise<ParkingReservation> {
+    const result = await db.insert(parkingReservations).values(reservation).returning();
+    return result[0];
+  }
+
+  async updateParkingReservation(id: string, reservation: Partial<InsertParkingReservation>): Promise<ParkingReservation | undefined> {
+    const result = await db.update(parkingReservations).set(reservation).where(eq(parkingReservations.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteParkingReservation(id: string): Promise<boolean> {
+    const result = await db.delete(parkingReservations).where(eq(parkingReservations.id, id)).returning();
+    return result.length > 0;
+  }
+
+  async deleteParkingReservationsByAppointment(appointmentId: string): Promise<boolean> {
+    await db.delete(parkingReservations).where(eq(parkingReservations.appointmentId, appointmentId));
+    return true;
   }
 }
 

@@ -1,5 +1,5 @@
 import { db } from "./db";
-import { patients, therapists, appointments, exercises, patientFeedback } from "@shared/schema";
+import { patients, therapists, appointments, exercises, patientFeedback, medicalProfessionals, medicalAvailability, parkingSpots } from "@shared/schema";
 
 async function seed() {
   console.log("🌱 Seeding database...");

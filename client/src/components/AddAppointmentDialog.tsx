@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -6,9 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CalendarPlus } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CalendarPlus, Car } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { Patient, InsertAppointment, Therapist, Appointment } from '@shared/schema';
+import type { Patient, InsertAppointment, Therapist, Appointment, ParkingSpot, ParkingReservation } from '@shared/schema';
 
 const WEEKDAY_SLOTS = [
   '08:00', '08:40', '09:20', '10:00', '10:40', '11:20',
@@ -38,6 +39,8 @@ export default function AddAppointmentDialog() {
     time: '',
     price: 150,
   });
+  const [wantParking, setWantParking] = useState(false);
+  const [selectedSpotId, setSelectedSpotId] = useState('');
   const { toast } = useToast();
 
   const { data: patients = [], isLoading: patientsLoading } = useQuery<Patient[]>({
@@ -57,6 +60,30 @@ export default function AddAppointmentDialog() {
     enabled: open,
   });
 
+  const { data: parkingSpots = [] } = useQuery<ParkingSpot[]>({
+    queryKey: ['/api/parking-spots'],
+    enabled: open,
+  });
+
+  const { data: parkingReservations = [] } = useQuery<ParkingReservation[]>({
+    queryKey: ['/api/parking-reservations'],
+    enabled: open && wantParking,
+  });
+
+  const activeSpots = parkingSpots.filter(s => s.isActive === 1);
+
+  const getAvailableSpots = () => {
+    if (!formData.date || !formData.time) return activeSpots;
+    const occupiedSpotIds = parkingReservations
+      .filter(r => r.date === formData.date && r.time === formData.time && r.status !== 'cancelled')
+      .map(r => r.spotId);
+    return activeSpots.filter(s => !occupiedSpotIds.includes(s.id));
+  };
+
+  useEffect(() => {
+    setSelectedSpotId('');
+  }, [formData.date, formData.time]);
+
   const isTimeOccupied = (time: string): boolean => {
     if (!formData.therapistId || !formData.date) return false;
     const count = existingAppointments.filter(
@@ -67,16 +94,45 @@ export default function AddAppointmentDialog() {
 
   const createAppointmentMutation = useMutation({
     mutationFn: async (data: InsertAppointment) => {
-      return await apiRequest('POST', '/api/appointments', data);
+      const res = await apiRequest('POST', '/api/appointments', data);
+      return res;
     },
-    onSuccess: () => {
+    onSuccess: async (response) => {
       queryClient.invalidateQueries({ queryKey: ['/api/appointments'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard'] });
-      toast({
-        title: "Cita agendada",
-        description: "La cita ha sido creada exitosamente",
-      });
+
+      if (wantParking && selectedSpotId) {
+        try {
+          const appointmentData = await response.json();
+          await apiRequest('POST', '/api/parking-reservations', {
+            spotId: selectedSpotId,
+            patientId: formData.patientId,
+            appointmentId: appointmentData.id,
+            date: formData.date,
+            time: formData.time,
+          });
+          queryClient.invalidateQueries({ queryKey: ['/api/parking-reservations'] });
+          toast({
+            title: "Cita agendada con estacionamiento",
+            description: "La cita y la reserva de estacionamiento han sido creadas",
+          });
+        } catch {
+          toast({
+            title: "Cita agendada",
+            description: "La cita fue creada pero no se pudo reservar el estacionamiento",
+            variant: "destructive",
+          });
+        }
+      } else {
+        toast({
+          title: "Cita agendada",
+          description: "La cita ha sido creada exitosamente",
+        });
+      }
+
       setFormData({ patientId: '', therapistId: '', date: '', time: '', price: 150 });
+      setWantParking(false);
+      setSelectedSpotId('');
       setOpen(false);
     },
     onError: () => {
@@ -95,6 +151,15 @@ export default function AddAppointmentDialog() {
       toast({
         title: "Error",
         description: "Por favor completa todos los campos",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    if (wantParking && !selectedSpotId) {
+      toast({
+        title: "Error",
+        description: "Selecciona un estacionamiento o desmarca la opción",
         variant: "destructive",
       });
       return;
@@ -220,6 +285,48 @@ export default function AddAppointmentDialog() {
               data-testid="input-appointment-price"
             />
           </div>
+          {activeSpots.length > 0 && (() => {
+            const availableSpots = getAvailableSpots();
+            const noSpotsAvailable = !!(formData.date && formData.time && availableSpots.length === 0);
+            return (
+              <div className="space-y-3 border rounded-md p-3">
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="parking"
+                    checked={wantParking}
+                    onCheckedChange={(checked) => {
+                      setWantParking(!!checked);
+                      if (!checked) setSelectedSpotId('');
+                    }}
+                    disabled={noSpotsAvailable}
+                    data-testid="checkbox-parking"
+                  />
+                  <Label htmlFor="parking" className="flex items-center gap-1.5 cursor-pointer">
+                    <Car className="h-4 w-4" />
+                    Reservar estacionamiento
+                    {noSpotsAvailable && <span className="text-xs text-muted-foreground">(Sin disponibilidad)</span>}
+                  </Label>
+                </div>
+                {wantParking && availableSpots.length > 0 && (
+                  <Select value={selectedSpotId} onValueChange={setSelectedSpotId}>
+                    <SelectTrigger data-testid="select-parking-spot">
+                      <SelectValue placeholder="Seleccionar estacionamiento" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableSpots.map(spot => (
+                        <SelectItem key={spot.id} value={spot.id}>
+                          <div className="flex items-center gap-2">
+                            <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: spot.color }} />
+                            {spot.name}
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </div>
+            );
+          })()}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
               Cancelar
