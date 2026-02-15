@@ -103,10 +103,15 @@ export default function AddAppointmentDialog() {
 
   const isTimeOccupied = (time: string): boolean => {
     if (!formData.therapistId || !formData.date) return false;
-    const count = existingAppointments.filter(
-      apt => apt.therapistId === formData.therapistId && apt.date === formData.date && apt.time === time && apt.status !== 'cancelled'
-    ).length;
-    if (isExclusive) return count >= 1;
+    const slotAppointments = existingAppointments.filter(
+      apt => apt.therapistId === formData.therapistId && apt.date === formData.date && apt.time === time && apt.status !== 'cancelled' && apt.status !== 'rescheduled'
+    );
+    const count = slotAppointments.length;
+    const hasExistingExclusive = slotAppointments.some(apt => {
+      const p = patients.find(pt => pt.id === apt.patientId);
+      return p?.requiresExclusiveSlot === 1;
+    });
+    if (isExclusive || hasExistingExclusive) return count >= 1;
     return count >= 2;
   };
 

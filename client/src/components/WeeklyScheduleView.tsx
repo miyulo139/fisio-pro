@@ -251,7 +251,7 @@ export default function WeeklyScheduleView({
                               const hasExclusivePatient = slotsForTherapist.some(apt => isPatientExclusive(apt.patientId, patients));
 
                               if (hasExclusivePatient && slotsForTherapist.length > 0) {
-                                const apt = slotsForTherapist[0];
+                                const apt = slotsForTherapist.find(a => isPatientExclusive(a.patientId, patients)) || slotsForTherapist[0];
                                 const pName = patientMap[apt.patientId] || '?';
                                 const isCompleted = apt.status === 'completed';
                                 return (

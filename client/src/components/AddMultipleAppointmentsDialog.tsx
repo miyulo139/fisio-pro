@@ -15,6 +15,11 @@ import { Calendar } from "@/components/ui/calendar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import type { Patient, InsertAppointment, Appointment, Therapist, TherapistAvailability, ParkingSpot, ParkingReservation } from '@shared/schema';
 
+function isPatientExclusive(patientId: string, patients: Patient[]): boolean {
+  const p = patients.find(pt => pt.id === patientId);
+  return p?.requiresExclusiveSlot === 1;
+}
+
 const WEEKDAY_SLOTS = [
   '08:00', '08:40', '09:20', '10:00', '10:40', '11:20',
   '12:00', '12:40', '13:20', '14:00', '14:40', '15:20',
@@ -168,14 +173,22 @@ export default function AddMultipleAppointmentsDialog() {
   const getOccupiedTimes = (date: Date): Set<string> => {
     const dateStr = date.toISOString().split('T')[0];
     const appointments = existingAppointments.filter(
-      apt => apt.date === dateStr && apt.therapistId === therapistId && apt.status !== 'cancelled'
+      apt => apt.date === dateStr && apt.therapistId === therapistId && apt.status !== 'cancelled' && apt.status !== 'rescheduled'
     );
     const countByTime: Record<string, number> = {};
+    const exclusiveByTime: Record<string, boolean> = {};
     appointments.forEach(apt => {
       countByTime[apt.time] = (countByTime[apt.time] || 0) + 1;
+      if (isPatientExclusive(apt.patientId, patients)) {
+        exclusiveByTime[apt.time] = true;
+      }
     });
-    const threshold = isExclusive ? 1 : 2;
-    return new Set(Object.entries(countByTime).filter(([, count]) => count >= threshold).map(([time]) => time));
+    const occupied = new Set<string>();
+    Object.entries(countByTime).forEach(([time, count]) => {
+      const threshold = (isExclusive || exclusiveByTime[time]) ? 1 : 2;
+      if (count >= threshold) occupied.add(time);
+    });
+    return occupied;
   };
 
   const isTimeAvailable = (date: Date, time: string): boolean => {
