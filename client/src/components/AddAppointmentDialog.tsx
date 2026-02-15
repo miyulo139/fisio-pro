@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CalendarPlus, Car } from "lucide-react";
+import { CalendarPlus, Car, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import type { Patient, InsertAppointment, Therapist, Appointment, ParkingSpot, ParkingReservation, TherapistAvailability } from '@shared/schema';
 
@@ -91,6 +91,18 @@ export default function AddAppointmentDialog() {
 
   const selectedPatient = patients.find(p => p.id === formData.patientId);
   const isExclusive = selectedPatient?.requiresExclusiveSlot === 1;
+
+  const toggleExclusiveMutation = useMutation({
+    mutationFn: async ({ patientId, exclusive }: { patientId: string; exclusive: boolean }) => {
+      return await apiRequest('PATCH', `/api/patients/${patientId}`, {
+        requiresExclusiveSlot: exclusive ? 1 : 0,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patients'] });
+      setFormData(prev => ({ ...prev, time: '' }));
+    },
+  });
 
   const isTimeOutsideAvailability = (time: string): boolean => {
     if (!formData.therapistId || !formData.date || therapistAvailability.length === 0) return false;
@@ -234,8 +246,25 @@ export default function AddAppointmentDialog() {
                 )}
               </SelectContent>
             </Select>
-            {isExclusive && (
-              <p className="text-xs text-muted-foreground">Atención exclusiva: ocupa los 2 espacios del fisioterapeuta</p>
+            {formData.patientId && (
+              <div className="flex items-center gap-2 mt-1">
+                <Checkbox
+                  id="exclusiveSlot"
+                  checked={isExclusive}
+                  onCheckedChange={(checked) => {
+                    toggleExclusiveMutation.mutate({
+                      patientId: formData.patientId,
+                      exclusive: !!checked,
+                    });
+                  }}
+                  disabled={toggleExclusiveMutation.isPending}
+                  data-testid="checkbox-exclusive-slot"
+                />
+                <Label htmlFor="exclusiveSlot" className="text-xs flex items-center gap-1 cursor-pointer text-muted-foreground">
+                  <ShieldCheck className="h-3 w-3" />
+                  Atención exclusiva (ocupa los 2 espacios)
+                </Label>
+              </div>
             )}
           </div>
           <div className="space-y-2">

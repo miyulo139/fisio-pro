@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CalendarPlus, Calendar as CalendarIcon, Clock, AlertCircle, Info, Car } from "lucide-react";
+import { CalendarPlus, Calendar as CalendarIcon, Clock, AlertCircle, Info, Car, ShieldCheck } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
@@ -169,6 +169,18 @@ export default function AddMultipleAppointmentsDialog() {
 
   const selectedPatient = patients.find(p => p.id === patientId);
   const isExclusive = selectedPatient?.requiresExclusiveSlot === 1;
+
+  const toggleExclusiveMutation = useMutation({
+    mutationFn: async ({ pid, exclusive }: { pid: string; exclusive: boolean }) => {
+      return await apiRequest('PATCH', `/api/patients/${pid}`, {
+        requiresExclusiveSlot: exclusive ? 1 : 0,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patients'] });
+      setTimesByDate({});
+    },
+  });
 
   const getOccupiedTimes = (date: Date): Set<string> => {
     const dateStr = date.toISOString().split('T')[0];
@@ -436,6 +448,26 @@ export default function AddMultipleAppointmentsDialog() {
                     ))}
                   </SelectContent>
                 </Select>
+                {patientId && (
+                  <div className="flex items-center gap-2 mt-1">
+                    <Checkbox
+                      id="exclusiveSlotMulti"
+                      checked={isExclusive}
+                      onCheckedChange={(checked) => {
+                        toggleExclusiveMutation.mutate({
+                          pid: patientId,
+                          exclusive: !!checked,
+                        });
+                      }}
+                      disabled={toggleExclusiveMutation.isPending}
+                      data-testid="checkbox-exclusive-slot-multi"
+                    />
+                    <Label htmlFor="exclusiveSlotMulti" className="text-xs flex items-center gap-1 cursor-pointer text-muted-foreground">
+                      <ShieldCheck className="h-3 w-3" />
+                      Atención exclusiva (ocupa los 2 espacios)
+                    </Label>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-2">
