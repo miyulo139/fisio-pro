@@ -326,13 +326,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Appointment not found" });
       }
       
+      if (appointment.status === 'rescheduled') {
+        try {
+          const packs = await storage.getSessionPacksByPatient(appointment.patientId);
+          const activePack = packs.find(p => p.status === 'active');
+          if (activePack) {
+            await storage.updateSessionPack(activePack.id, {
+              rescheduleCount: activePack.rescheduleCount + 1,
+            });
+          }
+        } catch (packError) {
+          console.error('Failed to update session pack reschedule count:', packError);
+        }
+      }
+
       // Sync to Google Calendar if connected (don't fail if sync fails)
       try {
-        // If appointment is cancelled, DELETE from Google Calendar instead of updating
-        if (appointment.status === 'cancelled' && appointment.googleCalendarEventId) {
-          console.log(`Appointment ${appointment.id} cancelled - deleting from Google Calendar`);
+        if ((appointment.status === 'cancelled' || appointment.status === 'rescheduled') && appointment.googleCalendarEventId) {
+          console.log(`Appointment ${appointment.id} ${appointment.status} - deleting from Google Calendar`);
           await deleteAppointmentFromCalendar(appointment.googleCalendarEventId);
-          // Clear the Google Calendar event ID since it's been deleted
           await storage.updateAppointment(appointment.id, {
             googleCalendarEventId: null,
           });

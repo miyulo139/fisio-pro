@@ -115,7 +115,7 @@ export default function WeeklyScheduleView({
   const appointmentsBySlot = useMemo(() => {
     const map: Record<string, Appointment[]> = {};
     appointments
-      .filter(a => a.status !== 'cancelled')
+      .filter(a => a.status !== 'cancelled' && a.status !== 'rescheduled')
       .forEach(a => {
         const key = `${a.date}_${a.time}_${a.therapistId || 'none'}`;
         if (!map[key]) map[key] = [];

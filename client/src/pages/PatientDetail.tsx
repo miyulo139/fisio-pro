@@ -206,6 +206,7 @@ export default function PatientDetail() {
       scheduled: { label: 'Agendada', variant: 'default' },
       completed: { label: 'Completada', variant: 'secondary' },
       cancelled: { label: 'Cancelada', variant: 'destructive' },
+      rescheduled: { label: 'Reprogramada', variant: 'outline' },
     };
     
     const config = statusConfig[status] || statusConfig.scheduled;

@@ -9,19 +9,21 @@ interface AppointmentCardProps {
   patientName: string;
   date: string;
   time: string;
-  status: 'scheduled' | 'completed' | 'cancelled';
+  status: 'scheduled' | 'completed' | 'cancelled' | 'rescheduled';
   price: number;
   therapistName?: string;
   therapistColor?: string;
   sessionPack?: SessionPack;
   onComplete?: (id: string) => void;
   onCancel?: (id: string) => void;
+  onReschedule?: (id: string) => void;
 }
 
 const statusConfig = {
   scheduled: { label: 'Programada', className: 'bg-chart-3/10 text-chart-3 border-chart-3/20' },
   completed: { label: 'Completada', className: 'bg-chart-2/10 text-chart-2 border-chart-2/20' },
   cancelled: { label: 'Cancelada', className: 'bg-destructive/10 text-destructive border-destructive/20' },
+  rescheduled: { label: 'Reprogramada', className: 'bg-orange-500/10 text-orange-600 border-orange-500/20 dark:text-orange-400' },
 };
 
 export default function AppointmentCard({
@@ -35,7 +37,8 @@ export default function AppointmentCard({
   therapistColor,
   sessionPack,
   onComplete,
-  onCancel
+  onCancel,
+  onReschedule
 }: AppointmentCardProps) {
   const config = statusConfig[status];
 
@@ -87,7 +90,7 @@ export default function AppointmentCard({
               {config.label}
             </Badge>
             {status === 'scheduled' && (
-              <div className="flex gap-1">
+              <div className="flex gap-1 flex-wrap">
                 <Button 
                   size="sm" 
                   variant="outline"
@@ -95,6 +98,14 @@ export default function AppointmentCard({
                   data-testid={`button-complete-${id}`}
                 >
                   Completar
+                </Button>
+                <Button 
+                  size="sm" 
+                  variant="outline"
+                  onClick={() => onReschedule?.(id)}
+                  data-testid={`button-reschedule-${id}`}
+                >
+                  Reprogramar
                 </Button>
                 <Button 
                   size="sm" 

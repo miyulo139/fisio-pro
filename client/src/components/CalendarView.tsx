@@ -8,7 +8,7 @@ interface Appointment {
   id: string;
   patientName: string;
   time: string;
-  status: 'scheduled' | 'completed' | 'cancelled';
+  status: 'scheduled' | 'completed' | 'cancelled' | 'rescheduled';
 }
 
 interface TimeSlot {
@@ -16,7 +16,7 @@ interface TimeSlot {
   available: boolean;
   patientName?: string;
   appointmentId?: string;
-  status?: 'scheduled' | 'completed' | 'cancelled';
+  status?: 'scheduled' | 'completed' | 'cancelled' | 'rescheduled';
 }
 
 interface CalendarViewProps {
@@ -52,7 +52,7 @@ export default function CalendarView({
 
   const timeSlots: TimeSlot[] = workingHours.map(time => {
     // Only consider non-cancelled appointments as occupied
-    const appointment = dayAppointments.find(apt => apt.time === time && apt.status !== 'cancelled');
+    const appointment = dayAppointments.find(apt => apt.time === time && apt.status !== 'cancelled' && apt.status !== 'rescheduled');
     
     if (appointment) {
       return {

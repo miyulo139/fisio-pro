@@ -73,7 +73,7 @@ export type InsertTherapistAvailability = z.infer<typeof insertTherapistAvailabi
 export type TherapistAvailability = typeof therapistAvailability.$inferSelect;
 
 // Appointment status enum
-export const appointmentStatusEnum = pgEnum("appointment_status", ["scheduled", "completed", "cancelled"]);
+export const appointmentStatusEnum = pgEnum("appointment_status", ["scheduled", "completed", "cancelled", "rescheduled"]);
 
 // Appointments table
 export const appointments = pgTable("appointments", {

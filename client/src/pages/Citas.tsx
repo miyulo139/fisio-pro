@@ -25,7 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Check, X, Trash2, Filter, CheckSquare, Square, CalendarDays, CalendarRange, Stethoscope, Car } from "lucide-react";
+import { Check, X, Trash2, Filter, CheckSquare, Square, CalendarDays, CalendarRange, Stethoscope, Car, RefreshCw } from "lucide-react";
 import type { Appointment, Patient, Therapist, SessionPack } from '@shared/schema';
 
 interface AppointmentWithPatient extends Appointment {
@@ -46,7 +46,7 @@ export default function Citas() {
   const [filterDateFrom, setFilterDateFrom] = useState<string>('');
   const [filterDateTo, setFilterDateTo] = useState<string>('');
   const [selectedAppointments, setSelectedAppointments] = useState<Set<string>>(new Set());
-  const [bulkAction, setBulkAction] = useState<'complete' | 'cancel' | 'delete' | null>(null);
+  const [bulkAction, setBulkAction] = useState<'complete' | 'cancel' | 'delete' | 'reschedule' | null>(null);
   const [showBulkConfirm, setShowBulkConfirm] = useState(false);
   const { toast } = useToast();
 
@@ -135,7 +135,7 @@ export default function Citas() {
   };
 
   const appointmentsByDate = appointmentsWithDetails
-    .filter(apt => apt.status !== 'cancelled')
+    .filter(apt => apt.status !== 'cancelled' && apt.status !== 'rescheduled')
     .reduce((acc, apt) => {
       acc[apt.date] = (acc[apt.date] || 0) + 1;
       return acc;
@@ -199,6 +199,15 @@ export default function Citas() {
     });
   };
 
+  const handleReschedule = (id: string) => {
+    updateAppointmentMutation.mutate({ id, status: 'rescheduled' }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: ['/api/session-packs'] });
+        toast({ title: "Cita reprogramada", description: "La cita ha sido marcada como reprogramada y el contador se ha actualizado" });
+      },
+    });
+  };
+
   const formatDateForCard = (date: string) => {
     const d = new Date(date + 'T12:00:00');
     return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -222,7 +231,7 @@ export default function Citas() {
     setSelectedAppointments(newSelected);
   };
 
-  const handleBulkAction = (action: 'complete' | 'cancel' | 'delete') => {
+  const handleBulkAction = (action: 'complete' | 'cancel' | 'delete' | 'reschedule') => {
     if (selectedAppointments.size === 0) {
       toast({ title: "No hay citas seleccionadas", description: "Por favor selecciona al menos una cita", variant: "destructive" });
       return;
@@ -239,9 +248,14 @@ export default function Citas() {
         await Promise.all(appointmentIds.map(id => deleteAppointmentMutation.mutateAsync(id)));
         toast({ title: "Citas eliminadas", description: `${appointmentIds.length} citas han sido eliminadas` });
       } else {
-        const status = bulkAction === 'complete' ? 'completed' : 'cancelled';
+        const statusMap = { complete: 'completed', cancel: 'cancelled', reschedule: 'rescheduled' } as const;
+        const labelMap: Record<string, string> = { complete: 'completadas', cancel: 'canceladas', reschedule: 'reprogramadas' };
+        const status = statusMap[bulkAction as keyof typeof statusMap];
         await Promise.all(appointmentIds.map(id => updateAppointmentMutation.mutateAsync({ id, status })));
-        toast({ title: `Citas ${bulkAction === 'complete' ? 'completadas' : 'canceladas'}`, description: `${appointmentIds.length} citas han sido actualizadas` });
+        if (bulkAction === 'reschedule') {
+          queryClient.invalidateQueries({ queryKey: ['/api/session-packs'] });
+        }
+        toast({ title: `Citas ${labelMap[bulkAction]}`, description: `${appointmentIds.length} citas han sido actualizadas` });
       }
       setSelectedAppointments(new Set());
     } catch (error) {
@@ -453,6 +467,10 @@ export default function Citas() {
                       <Check className="h-4 w-4 mr-2" />
                       Completar
                     </Button>
+                    <Button variant="outline" size="sm" onClick={() => handleBulkAction('reschedule')} data-testid="button-bulk-reschedule">
+                      <RefreshCw className="h-4 w-4 mr-2" />
+                      Reprogramar
+                    </Button>
                     <Button variant="outline" size="sm" onClick={() => handleBulkAction('cancel')} data-testid="button-bulk-cancel">
                       <X className="h-4 w-4 mr-2" />
                       Cancelar
@@ -563,6 +581,7 @@ export default function Citas() {
                         sessionPack={sessionPackMap[appointment.patientId]}
                         onComplete={handleComplete}
                         onCancel={handleCancel}
+                        onReschedule={handleReschedule}
                       />
                     </div>
                   </div>
@@ -582,12 +601,13 @@ export default function Citas() {
           <AlertDialogHeader>
             <AlertDialogTitle>
               {bulkAction === 'delete' ? '¿Eliminar citas?' : 
-               bulkAction === 'complete' ? '¿Completar citas?' : '¿Cancelar citas?'}
+               bulkAction === 'complete' ? '¿Completar citas?' : 
+               bulkAction === 'reschedule' ? '¿Reprogramar citas?' : '¿Cancelar citas?'}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {bulkAction === 'delete' 
                 ? `Estás a punto de eliminar ${selectedAppointments.size} cita${selectedAppointments.size !== 1 ? 's' : ''}. Esta acción no se puede deshacer.`
-                : `Estás a punto de ${bulkAction === 'complete' ? 'completar' : 'cancelar'} ${selectedAppointments.size} cita${selectedAppointments.size !== 1 ? 's' : ''}.`
+                : `Estás a punto de ${bulkAction === 'complete' ? 'completar' : bulkAction === 'reschedule' ? 'reprogramar' : 'cancelar'} ${selectedAppointments.size} cita${selectedAppointments.size !== 1 ? 's' : ''}.`
               }
             </AlertDialogDescription>
           </AlertDialogHeader>
