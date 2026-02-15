@@ -87,6 +87,8 @@ export const appointments = pgTable("appointments", {
   isPaid: integer("is_paid").notNull().default(0), // 0 = not paid, 1 = paid
   treatmentNotes: text("treatment_notes"),
   googleCalendarEventId: text("google_calendar_event_id"),
+  equipmentIds: text("equipment_ids").array(),
+  insurancePlanId: varchar("insurance_plan_id"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -99,6 +101,8 @@ export const insertAppointmentSchema = createInsertSchema(appointments).omit({
   treatmentNotes: z.string().optional().nullable(),
   googleCalendarEventId: z.string().optional().nullable(),
   therapistId: z.string().optional().nullable(),
+  equipmentIds: z.array(z.string()).optional().nullable(),
+  insurancePlanId: z.string().optional().nullable(),
 });
 
 export type InsertAppointment = z.infer<typeof insertAppointmentSchema>;
