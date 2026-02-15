@@ -15,6 +15,11 @@ interface WeeklyScheduleViewProps {
   onTherapistFilterChange?: (therapistId: string) => void;
 }
 
+function isPatientExclusive(patientId: string, patients: Patient[]): boolean {
+  const p = patients.find(pt => pt.id === patientId);
+  return p?.requiresExclusiveSlot === 1;
+}
+
 const SLOT_DURATION = 40;
 const SLOTS_PER_THERAPIST = 2;
 
@@ -241,6 +246,35 @@ export default function WeeklyScheduleView({
                           ) : (
                             filteredTherapists.map(therapist => {
                               const slotsForTherapist = getAppointmentsForSlot(dateStr, time, therapist.id);
+                              const hasExclusivePatient = slotsForTherapist.some(apt => isPatientExclusive(apt.patientId, patients));
+
+                              if (hasExclusivePatient && slotsForTherapist.length > 0) {
+                                const apt = slotsForTherapist[0];
+                                const pName = patientMap[apt.patientId] || '?';
+                                const isCompleted = apt.status === 'completed';
+                                return (
+                                  <button
+                                    key={`${therapist.id}-exclusive`}
+                                    className="w-full rounded-md px-1.5 py-1 text-left text-xs cursor-pointer hover-elevate active-elevate-2 flex items-center gap-1.5 min-h-[44px]"
+                                    style={{
+                                      backgroundColor: therapist.color + '30',
+                                      borderLeft: `3px solid ${therapist.color}`,
+                                    }}
+                                    onClick={() => onAppointmentClick?.(apt)}
+                                    data-testid={`slot-exclusive-${dateStr}-${time}-${therapist.id}`}
+                                    title={`${pName} - ${therapist.name} - Atención exclusiva - ${isCompleted ? 'Completada' : 'Programada'}`}
+                                  >
+                                    <span className="font-semibold truncate" style={{ color: therapist.color }}>
+                                      {pName.split(' ')[0]}
+                                    </span>
+                                    <span className="text-[9px] text-muted-foreground shrink-0">2/2</span>
+                                    {isCompleted && (
+                                      <span className="text-[9px] text-muted-foreground shrink-0">&#10003;</span>
+                                    )}
+                                  </button>
+                                );
+                              }
+
                               const slots: (Appointment | null)[] = [];
                               for (let i = 0; i < SLOTS_PER_THERAPIST; i++) {
                                 slots.push(slotsForTherapist[i] || null);
@@ -269,7 +303,7 @@ export default function WeeklyScheduleView({
                                         {pName.split(' ')[0]}
                                       </span>
                                       {isCompleted && (
-                                        <span className="text-[9px] text-muted-foreground shrink-0">✓</span>
+                                        <span className="text-[9px] text-muted-foreground shrink-0">&#10003;</span>
                                       )}
                                     </button>
                                   );

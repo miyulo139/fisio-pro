@@ -84,11 +84,15 @@ export default function AddAppointmentDialog() {
     setSelectedSpotId('');
   }, [formData.date, formData.time]);
 
+  const selectedPatient = patients.find(p => p.id === formData.patientId);
+  const isExclusive = selectedPatient?.requiresExclusiveSlot === 1;
+
   const isTimeOccupied = (time: string): boolean => {
     if (!formData.therapistId || !formData.date) return false;
     const count = existingAppointments.filter(
       apt => apt.therapistId === formData.therapistId && apt.date === formData.date && apt.time === time && apt.status !== 'cancelled'
     ).length;
+    if (isExclusive) return count >= 1;
     return count >= 2;
   };
 
@@ -192,7 +196,7 @@ export default function AddAppointmentDialog() {
             <Label htmlFor="patient">Paciente</Label>
             <Select
               value={formData.patientId}
-              onValueChange={(value) => setFormData({ ...formData, patientId: value })}
+              onValueChange={(value) => setFormData({ ...formData, patientId: value, time: '' })}
             >
               <SelectTrigger data-testid="select-patient">
                 <SelectValue placeholder={patientsLoading ? "Cargando..." : "Seleccionar paciente"} />
@@ -211,6 +215,9 @@ export default function AddAppointmentDialog() {
                 )}
               </SelectContent>
             </Select>
+            {isExclusive && (
+              <p className="text-xs text-muted-foreground">Atención exclusiva: ocupa los 2 espacios del fisioterapeuta</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="therapist">Terapeuta</Label>
@@ -267,7 +274,7 @@ export default function AddAppointmentDialog() {
                   const occupied = isTimeOccupied(time);
                   return (
                     <SelectItem key={time} value={time} disabled={occupied}>
-                      {time} {occupied && '(Lleno - 2/2)'}
+                      {time} {occupied && (isExclusive ? '(Ocupado)' : '(Lleno - 2/2)')}
                     </SelectItem>
                   );
                 })}

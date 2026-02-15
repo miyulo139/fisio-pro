@@ -166,6 +166,21 @@ export default function PatientDetail() {
     });
   };
 
+  const updateExclusiveMutation = useMutation({
+    mutationFn: async (exclusive: number) => {
+      return await apiRequest('PATCH', `/api/patients/${id}`, {
+        requiresExclusiveSlot: exclusive,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patients', id, 'history'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/patients'] });
+      toast({
+        title: "Paciente actualizado",
+      });
+    },
+  });
+
   const handleTogglePaid = (appointmentId: string, currentPaid: number) => {
     updatePaymentMutation.mutate({
       appointmentId,
@@ -188,11 +203,24 @@ export default function PatientDetail() {
             </AvatarFallback>
           </Avatar>
           <div>
-            <h1 className="text-4xl font-bold text-foreground" data-testid="patient-name">{patient.name}</h1>
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-4xl font-bold text-foreground" data-testid="patient-name">{patient.name}</h1>
+              {patient.requiresExclusiveSlot === 1 && (
+                <Badge variant="outline" data-testid="badge-exclusive">Atención exclusiva</Badge>
+              )}
+            </div>
             <div className="flex flex-wrap gap-4 mt-2 text-muted-foreground">
               <span data-testid="patient-phone">{patient.phone}</span>
-              <span>•</span>
+              <span>·</span>
               <span data-testid="patient-email">{patient.email}</span>
+              <span>·</span>
+              <button
+                className="text-sm underline underline-offset-2 cursor-pointer"
+                onClick={() => updateExclusiveMutation.mutate(patient.requiresExclusiveSlot === 1 ? 0 : 1)}
+                data-testid="button-toggle-exclusive"
+              >
+                {patient.requiresExclusiveSlot === 1 ? 'Desactivar atención exclusiva' : 'Activar atención exclusiva'}
+              </button>
             </div>
           </div>
         </div>

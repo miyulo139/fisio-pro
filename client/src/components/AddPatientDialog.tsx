@@ -3,10 +3,11 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import { UserPlus } from "lucide-react";
 
 interface AddPatientDialogProps {
-  onAddPatient?: (patient: { name: string; phone: string; email: string }) => void;
+  onAddPatient?: (patient: { name: string; phone: string; email: string; requiresExclusiveSlot?: number }) => void;
 }
 
 export default function AddPatientDialog({ onAddPatient }: AddPatientDialogProps) {
@@ -15,12 +16,13 @@ export default function AddPatientDialog({ onAddPatient }: AddPatientDialogProps
     name: '',
     phone: '',
     email: '',
+    requiresExclusiveSlot: 0,
   });
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onAddPatient?.(formData);
-    setFormData({ name: '', phone: '', email: '' });
+    setFormData({ name: '', phone: '', email: '', requiresExclusiveSlot: 0 });
     setOpen(false);
   };
 
@@ -71,6 +73,17 @@ export default function AddPatientDialog({ onAddPatient }: AddPatientDialogProps
               required
               data-testid="input-patient-email"
             />
+          </div>
+          <div className="flex items-center gap-2 py-1">
+            <Checkbox
+              id="exclusive"
+              checked={formData.requiresExclusiveSlot === 1}
+              onCheckedChange={(checked) => setFormData({ ...formData, requiresExclusiveSlot: checked ? 1 : 0 })}
+              data-testid="checkbox-exclusive-slot"
+            />
+            <Label htmlFor="exclusive" className="text-sm font-normal cursor-pointer">
+              Atención exclusiva (ocupa los 2 espacios del fisioterapeuta)
+            </Label>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>

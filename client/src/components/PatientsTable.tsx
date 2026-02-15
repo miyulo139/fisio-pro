@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link } from "wouter";
@@ -8,6 +9,7 @@ interface Patient {
   name: string;
   phone: string;
   email: string;
+  requiresExclusiveSlot?: number;
   lastVisit?: string;
   totalSessions?: number;
 }
@@ -53,6 +55,9 @@ export default function PatientsTable({ patients, onViewDetails }: PatientsTable
                     <span className="font-medium text-primary" data-testid={`patient-name-${patient.id}`}>
                       {patient.name}
                     </span>
+                    {patient.requiresExclusiveSlot === 1 && (
+                      <Badge variant="outline" className="text-[10px] ml-1">Exclusiva</Badge>
+                    )}
                   </div>
                 </Link>
               </TableCell>

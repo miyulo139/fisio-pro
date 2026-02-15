@@ -98,6 +98,9 @@ export default function AddMultipleAppointmentsDialog() {
     return existingAppointments.filter(apt => apt.date === dateStr);
   };
 
+  const selectedPatient = patients.find(p => p.id === patientId);
+  const isExclusive = selectedPatient?.requiresExclusiveSlot === 1;
+
   const getOccupiedTimes = (date: Date): Set<string> => {
     const dateStr = date.toISOString().split('T')[0];
     const appointments = existingAppointments.filter(
@@ -107,7 +110,8 @@ export default function AddMultipleAppointmentsDialog() {
     appointments.forEach(apt => {
       countByTime[apt.time] = (countByTime[apt.time] || 0) + 1;
     });
-    return new Set(Object.entries(countByTime).filter(([, count]) => count >= 2).map(([time]) => time));
+    const threshold = isExclusive ? 1 : 2;
+    return new Set(Object.entries(countByTime).filter(([, count]) => count >= threshold).map(([time]) => time));
   };
 
   const isTimeAvailable = (date: Date, time: string): boolean => {
@@ -219,7 +223,6 @@ export default function AddMultipleAppointmentsDialog() {
     });
   };
 
-  const selectedPatient = patients.find(p => p.id === patientId);
   const selectedTherapist = therapists.find(t => t.id === therapistId);
 
   const renderFooterButtons = () => {

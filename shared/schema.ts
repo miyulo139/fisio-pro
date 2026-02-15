@@ -26,6 +26,7 @@ export const patients = pgTable("patients", {
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   email: text("email").notNull(),
+  requiresExclusiveSlot: integer("requires_exclusive_slot").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
