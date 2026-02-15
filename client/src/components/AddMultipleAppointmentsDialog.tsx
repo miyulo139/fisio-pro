@@ -1,19 +1,18 @@
-import { useState } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CalendarPlus, Calendar as CalendarIcon, Clock, AlertCircle, Info, Car, ShieldCheck } from "lucide-react";
+import { CalendarPlus, Calendar as CalendarIcon, Clock, AlertCircle, Info, Car, ShieldCheck, Shield, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import type { Patient, InsertAppointment, Appointment, Therapist, TherapistAvailability, ParkingSpot, ParkingReservation } from '@shared/schema';
+import type { Patient, InsertAppointment, Appointment, Therapist, TherapistAvailability, ParkingSpot, ParkingReservation, Equipment, InsurancePlan, InsuranceEquipmentPricing, PricingConfig } from '@shared/schema';
 
 function isPatientExclusive(patientId: string, patients: Patient[]): boolean {
   const p = patients.find(pt => pt.id === patientId);
@@ -50,11 +49,12 @@ export default function AddMultipleAppointmentsDialog() {
   const [step, setStep] = useState<'patient' | 'dates' | 'times' | 'review'>('patient');
   const [patientId, setPatientId] = useState('');
   const [therapistId, setTherapistId] = useState('');
-  const [price, setPrice] = useState(150);
   const [selectedDates, setSelectedDates] = useState<Date[]>([]);
   const [timesByDate, setTimesByDate] = useState<Record<string, string>>({});
   const [wantParking, setWantParking] = useState(false);
   const [parkingByDate, setParkingByDate] = useState<Record<string, string>>({});
+  const [selectedInsurancePlanId, setSelectedInsurancePlanId] = useState('');
+  const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<string[]>([]);
   const { toast } = useToast();
 
   const { data: patients = [] } = useQuery<Patient[]>({
@@ -83,6 +83,50 @@ export default function AddMultipleAppointmentsDialog() {
     queryKey: ['/api/parking-reservations'],
     enabled: open && wantParking,
   });
+
+  const { data: equipmentList = [] } = useQuery<Equipment[]>({
+    queryKey: ['/api/equipment'],
+  });
+
+  const { data: insurancePlansList = [] } = useQuery<InsurancePlan[]>({
+    queryKey: ['/api/insurance-plans'],
+  });
+
+  const { data: pricingConfig } = useQuery<PricingConfig>({
+    queryKey: ['/api/pricing-config'],
+  });
+
+  const { data: insuranceEquipmentPricing = [] } = useQuery<InsuranceEquipmentPricing[]>({
+    queryKey: ['/api/insurance-equipment-pricing', selectedInsurancePlanId],
+    enabled: !!selectedInsurancePlanId,
+  });
+
+  const activeEquipment = equipmentList.filter((e: Equipment) => e.isActive === 1);
+  const activeInsurancePlans = insurancePlansList.filter((p: InsurancePlan) => p.isActive === 1);
+
+  const getBasePrice = (): number => {
+    const selectedPlan = insurancePlansList.find(p => p.id === selectedInsurancePlanId);
+    return selectedPlan?.individualSessionPrice 
+      ? parseFloat(selectedPlan.individualSessionPrice) 
+      : (pricingConfig?.individualSessionPrice ? parseFloat(pricingConfig.individualSessionPrice) : 150);
+  };
+
+  const getEquipmentPrice = (eqId: string): number => {
+    const insurancePrice = insuranceEquipmentPricing.find(iep => iep.equipmentId === eqId);
+    if (insurancePrice) return parseFloat(insurancePrice.pricePerSession);
+    const eq = equipmentList.find(e => e.id === eqId);
+    if (eq) return parseFloat(eq.basePricePerSession);
+    return 0;
+  };
+
+  const price = useMemo(() => {
+    const base = getBasePrice();
+    let equipTotal = 0;
+    selectedEquipmentIds.forEach(eqId => {
+      equipTotal += getEquipmentPrice(eqId);
+    });
+    return base + equipTotal;
+  }, [selectedInsurancePlanId, selectedEquipmentIds, insurancePlansList, equipmentList, insuranceEquipmentPricing, pricingConfig]);
 
   const activeSpots = parkingSpots.filter(s => s.isActive === 1);
 
@@ -153,11 +197,12 @@ export default function AddMultipleAppointmentsDialog() {
   const resetForm = () => {
     setPatientId('');
     setTherapistId('');
-    setPrice(150);
     setSelectedDates([]);
     setTimesByDate({});
     setWantParking(false);
     setParkingByDate({});
+    setSelectedInsurancePlanId('');
+    setSelectedEquipmentIds([]);
     setStep('patient');
     setOpen(false);
   };
@@ -293,6 +338,8 @@ export default function AddMultipleAppointmentsDialog() {
         time: timesByDate[dateStr],
         price: price.toString(),
         status: 'scheduled' as const,
+        equipmentIds: selectedEquipmentIds.length > 0 ? selectedEquipmentIds : null,
+        insurancePlanId: selectedInsurancePlanId || null,
       };
     });
 
@@ -493,16 +540,116 @@ export default function AddMultipleAppointmentsDialog() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="price" className="text-base font-semibold">Precio por sesión (S/)</Label>
-                <Input
-                  id="price"
-                  type="number"
-                  value={price}
-                  onChange={(e) => setPrice(Number(e.target.value))}
-                  className="h-12"
-                  data-testid="input-appointment-price-multiple"
-                />
+                <Label className="text-base font-semibold flex items-center gap-2">
+                  <Shield className="h-4 w-4" />
+                  Seguro / Convenio
+                </Label>
+                <Select
+                  value={selectedInsurancePlanId || 'none'}
+                  onValueChange={(val) => setSelectedInsurancePlanId(val === 'none' ? '' : val)}
+                >
+                  <SelectTrigger className="h-12" data-testid="select-insurance-plan-multiple">
+                    <SelectValue placeholder="Sin seguro" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="none">Sin seguro</SelectItem>
+                    {activeInsurancePlans.map((plan: InsurancePlan) => (
+                      <SelectItem key={plan.id} value={plan.id}>
+                        {plan.name}
+                        {plan.individualSessionPrice && (
+                          <span className="ml-2 text-muted-foreground">
+                            (S/{parseFloat(plan.individualSessionPrice).toFixed(2)})
+                          </span>
+                        )}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
+
+              {activeEquipment.length > 0 && (
+                <div className="space-y-2">
+                  <Label className="text-base font-semibold flex items-center gap-2">
+                    <Zap className="h-4 w-4" />
+                    Equipos / Agentes
+                  </Label>
+                  <div className="border rounded-lg p-3 space-y-2" data-testid="equipment-selection-multiple">
+                    {activeEquipment.map((eq: Equipment) => {
+                      const insurancePrice = insuranceEquipmentPricing.find(iep => iep.equipmentId === eq.id);
+                      const displayPrice = insurancePrice
+                        ? parseFloat(insurancePrice.pricePerSession)
+                        : parseFloat(eq.basePricePerSession);
+                      const isChecked = selectedEquipmentIds.includes(eq.id);
+
+                      return (
+                        <div key={eq.id} className="flex items-center gap-3 p-2 rounded-lg hover-elevate">
+                          <Checkbox
+                            id={`eq-multi-${eq.id}`}
+                            checked={isChecked}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setSelectedEquipmentIds(prev => [...prev, eq.id]);
+                              } else {
+                                setSelectedEquipmentIds(prev => prev.filter(id => id !== eq.id));
+                              }
+                            }}
+                            data-testid={`checkbox-equipment-${eq.id}`}
+                          />
+                          <Label
+                            htmlFor={`eq-multi-${eq.id}`}
+                            className="flex-1 flex items-center justify-between cursor-pointer text-sm"
+                          >
+                            <span>{eq.name}</span>
+                            <span className="text-muted-foreground">S/{displayPrice.toFixed(2)}/sesión</span>
+                          </Label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              <Card className="bg-primary/5 border-primary/20" data-testid="price-breakdown-multiple">
+                <CardContent className="pt-4 space-y-2">
+                  <Label className="text-base font-semibold">Precio por sesión</Label>
+                  {(() => {
+                    const selectedPlan = insurancePlansList.find(p => p.id === selectedInsurancePlanId);
+                    const basePrice = selectedPlan?.individualSessionPrice
+                      ? parseFloat(selectedPlan.individualSessionPrice)
+                      : (pricingConfig?.individualSessionPrice ? parseFloat(pricingConfig.individualSessionPrice) : 150);
+                    let equipTotal = 0;
+                    selectedEquipmentIds.forEach(eqId => {
+                      const insurancePrice = insuranceEquipmentPricing.find(iep => iep.equipmentId === eqId);
+                      if (insurancePrice) {
+                        equipTotal += parseFloat(insurancePrice.pricePerSession);
+                      } else {
+                        const eq = equipmentList.find(e => e.id === eqId);
+                        if (eq) equipTotal += parseFloat(eq.basePricePerSession);
+                      }
+                    });
+                    return (
+                      <div className="space-y-1 text-sm">
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">
+                            Sesión base {selectedPlan ? `(${selectedPlan.name})` : ''}
+                          </span>
+                          <span>S/{basePrice.toFixed(2)}</span>
+                        </div>
+                        {selectedEquipmentIds.length > 0 && (
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">Equipos ({selectedEquipmentIds.length})</span>
+                            <span>S/{equipTotal.toFixed(2)}</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between font-bold border-t pt-1 mt-1 text-base">
+                          <span>Total por sesión</span>
+                          <span className="text-primary">S/{price.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                </CardContent>
+              </Card>
             </div>
           )}
 
@@ -756,7 +903,7 @@ export default function AddMultipleAppointmentsDialog() {
                 </Card>
               )}
 
-              <Card className="bg-primary/5 border-primary/20">
+              <Card className="bg-primary/5 border-primary/20" data-testid="review-summary-card">
                 <CardContent className="pt-6">
                   <div className="space-y-2">
                     <div className="flex justify-between text-sm">
@@ -767,14 +914,66 @@ export default function AddMultipleAppointmentsDialog() {
                       <span className="text-muted-foreground">Terapeuta:</span>
                       <span className="font-semibold">{selectedTherapist?.name}</span>
                     </div>
+                    {selectedInsurancePlanId && (
+                      <div className="flex justify-between text-sm" data-testid="review-insurance-plan">
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          <Shield className="h-3 w-3" />
+                          Seguro/Convenio:
+                        </span>
+                        <span className="font-semibold">
+                          {insurancePlansList.find(p => p.id === selectedInsurancePlanId)?.name}
+                        </span>
+                      </div>
+                    )}
+                    {selectedEquipmentIds.length > 0 && (
+                      <div className="flex justify-between text-sm" data-testid="review-equipment">
+                        <span className="text-muted-foreground flex items-center gap-1">
+                          <Zap className="h-3 w-3" />
+                          Equipos:
+                        </span>
+                        <span className="font-semibold">
+                          {selectedEquipmentIds.map(eqId => equipmentList.find(e => e.id === eqId)?.name).filter(Boolean).join(', ')}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Total de citas:</span>
                       <span className="font-semibold">{selectedDates.length}</span>
                     </div>
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Precio por cita:</span>
-                      <span className="font-semibold">S/{price}</span>
-                    </div>
+                    {(() => {
+                      const selectedPlan = insurancePlansList.find(p => p.id === selectedInsurancePlanId);
+                      const basePrice = selectedPlan?.individualSessionPrice
+                        ? parseFloat(selectedPlan.individualSessionPrice)
+                        : (pricingConfig?.individualSessionPrice ? parseFloat(pricingConfig.individualSessionPrice) : 150);
+                      let equipTotal = 0;
+                      selectedEquipmentIds.forEach(eqId => {
+                        const insPrice = insuranceEquipmentPricing.find(iep => iep.equipmentId === eqId);
+                        if (insPrice) {
+                          equipTotal += parseFloat(insPrice.pricePerSession);
+                        } else {
+                          const eq = equipmentList.find(e => e.id === eqId);
+                          if (eq) equipTotal += parseFloat(eq.basePricePerSession);
+                        }
+                      });
+                      return (
+                        <>
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Sesión base:</span>
+                            <span className="font-semibold">S/{basePrice.toFixed(2)}</span>
+                          </div>
+                          {equipTotal > 0 && (
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">Equipos:</span>
+                              <span className="font-semibold">S/{equipTotal.toFixed(2)}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between text-sm">
+                            <span className="text-muted-foreground">Precio por cita:</span>
+                            <span className="font-semibold">S/{price.toFixed(2)}</span>
+                          </div>
+                        </>
+                      );
+                    })()}
                     {wantParking && Object.keys(parkingByDate).length > 0 && (
                       <div className="flex justify-between text-sm">
                         <span className="text-muted-foreground">Estacionamientos:</span>
@@ -786,7 +985,7 @@ export default function AddMultipleAppointmentsDialog() {
                     )}
                     <div className="flex justify-between text-base font-bold border-t pt-2 mt-2">
                       <span>Total:</span>
-                      <span className="text-primary">S/{price * selectedDates.length}</span>
+                      <span className="text-primary">S/{(price * selectedDates.length).toFixed(2)}</span>
                     </div>
                   </div>
                 </CardContent>

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { queryClient, apiRequest } from '@/lib/queryClient';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -7,9 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CalendarPlus, Car, ShieldCheck } from "lucide-react";
+import { CalendarPlus, Car, ShieldCheck, Shield, Zap } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { Patient, InsertAppointment, Therapist, Appointment, ParkingSpot, ParkingReservation, TherapistAvailability } from '@shared/schema';
+import type { Patient, InsertAppointment, Therapist, Appointment, ParkingSpot, ParkingReservation, TherapistAvailability, Equipment, InsurancePlan, InsuranceEquipmentPricing, PricingConfig } from '@shared/schema';
 
 const WEEKDAY_SLOTS = [
   '08:00', '08:40', '09:20', '10:00', '10:40', '11:20',
@@ -37,10 +37,11 @@ export default function AddAppointmentDialog() {
     therapistId: '',
     date: '',
     time: '',
-    price: 150,
   });
   const [wantParking, setWantParking] = useState(false);
   const [selectedSpotId, setSelectedSpotId] = useState('');
+  const [selectedInsurancePlanId, setSelectedInsurancePlanId] = useState('');
+  const [selectedEquipmentIds, setSelectedEquipmentIds] = useState<string[]>([]);
   const { toast } = useToast();
 
   const { data: patients = [], isLoading: patientsLoading } = useQuery<Patient[]>({
@@ -75,7 +76,29 @@ export default function AddAppointmentDialog() {
     enabled: open && wantParking,
   });
 
+  const { data: equipmentList = [] } = useQuery<Equipment[]>({
+    queryKey: ['/api/equipment'],
+    enabled: open,
+  });
+
+  const { data: insurancePlansList = [] } = useQuery<InsurancePlan[]>({
+    queryKey: ['/api/insurance-plans'],
+    enabled: open,
+  });
+
+  const { data: pricingConfig } = useQuery<PricingConfig>({
+    queryKey: ['/api/pricing-config'],
+    enabled: open,
+  });
+
+  const { data: insuranceEquipmentPricing = [] } = useQuery<InsuranceEquipmentPricing[]>({
+    queryKey: ['/api/insurance-equipment-pricing', selectedInsurancePlanId],
+    enabled: open && !!selectedInsurancePlanId,
+  });
+
   const activeSpots = parkingSpots.filter(s => s.isActive === 1);
+  const activeEquipment = equipmentList.filter(e => e.isActive === 1);
+  const activeInsurancePlans = insurancePlansList.filter(p => p.isActive === 1);
 
   const getAvailableSpots = () => {
     if (!formData.date || !formData.time) return activeSpots;
@@ -88,6 +111,30 @@ export default function AddAppointmentDialog() {
   useEffect(() => {
     setSelectedSpotId('');
   }, [formData.date, formData.time]);
+
+  const getEquipmentPrice = (eqId: string): number => {
+    const insurancePrice = insuranceEquipmentPricing.find(iep => iep.equipmentId === eqId);
+    if (insurancePrice) return parseFloat(insurancePrice.pricePerSession);
+    const eq = equipmentList.find(e => e.id === eqId);
+    if (eq) return parseFloat(eq.basePricePerSession);
+    return 0;
+  };
+
+  const getBasePrice = (): number => {
+    const selectedPlan = insurancePlansList.find(p => p.id === selectedInsurancePlanId);
+    return selectedPlan?.individualSessionPrice
+      ? parseFloat(selectedPlan.individualSessionPrice)
+      : (pricingConfig?.individualSessionPrice ? parseFloat(pricingConfig.individualSessionPrice) : 150);
+  };
+
+  const calculatedPrice = useMemo(() => {
+    const base = getBasePrice();
+    let equipTotal = 0;
+    selectedEquipmentIds.forEach(eqId => {
+      equipTotal += getEquipmentPrice(eqId);
+    });
+    return base + equipTotal;
+  }, [selectedInsurancePlanId, selectedEquipmentIds, insurancePlansList, equipmentList, insuranceEquipmentPricing, pricingConfig]);
 
   const selectedPatient = patients.find(p => p.id === formData.patientId);
   const isExclusive = selectedPatient?.requiresExclusiveSlot === 1;
@@ -165,9 +212,11 @@ export default function AddAppointmentDialog() {
         });
       }
 
-      setFormData({ patientId: '', therapistId: '', date: '', time: '', price: 150 });
+      setFormData({ patientId: '', therapistId: '', date: '', time: '' });
       setWantParking(false);
       setSelectedSpotId('');
+      setSelectedInsurancePlanId('');
+      setSelectedEquipmentIds([]);
       setOpen(false);
     },
     onError: () => {
@@ -205,8 +254,10 @@ export default function AddAppointmentDialog() {
       therapistId: formData.therapistId,
       date: formData.date,
       time: formData.time,
-      price: formData.price.toString(),
+      price: calculatedPrice.toString(),
       status: 'scheduled',
+      equipmentIds: selectedEquipmentIds.length > 0 ? selectedEquipmentIds : null,
+      insurancePlanId: selectedInsurancePlanId || null,
     });
   };
 
@@ -218,7 +269,7 @@ export default function AddAppointmentDialog() {
           Nueva Cita
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Agendar Nueva Cita</DialogTitle>
         </DialogHeader>
@@ -297,6 +348,72 @@ export default function AddAppointmentDialog() {
               </SelectContent>
             </Select>
           </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5">
+              <Shield className="h-4 w-4" />
+              Seguro / Convenio
+            </Label>
+            <Select
+              value={selectedInsurancePlanId || "none"}
+              onValueChange={(value) => setSelectedInsurancePlanId(value === "none" ? "" : value)}
+            >
+              <SelectTrigger data-testid="select-insurance-plan">
+                <SelectValue placeholder="Sin seguro" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Sin seguro</SelectItem>
+                {activeInsurancePlans.map(plan => (
+                  <SelectItem key={plan.id} value={plan.id} data-testid={`option-insurance-${plan.id}`}>
+                    {plan.name}
+                    {plan.individualSessionPrice && (
+                      <span className="text-muted-foreground ml-1">
+                        (S/ {parseFloat(plan.individualSessionPrice).toFixed(2)})
+                      </span>
+                    )}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          {activeEquipment.length > 0 && (
+            <div className="space-y-3 border rounded-md p-3" data-testid="section-equipment">
+              <Label className="flex items-center gap-1.5">
+                <Zap className="h-4 w-4" />
+                Equipos / Agentes
+              </Label>
+              <div className="space-y-2">
+                {activeEquipment.map(eq => {
+                  const price = getEquipmentPrice(eq.id);
+                  const isSelected = selectedEquipmentIds.includes(eq.id);
+                  return (
+                    <div key={eq.id} className="flex items-center gap-2">
+                      <Checkbox
+                        id={`eq-${eq.id}`}
+                        checked={isSelected}
+                        onCheckedChange={(checked) => {
+                          if (checked) {
+                            setSelectedEquipmentIds(prev => [...prev, eq.id]);
+                          } else {
+                            setSelectedEquipmentIds(prev => prev.filter(id => id !== eq.id));
+                          }
+                        }}
+                        data-testid={`checkbox-equipment-${eq.id}`}
+                      />
+                      <Label htmlFor={`eq-${eq.id}`} className="text-sm cursor-pointer flex items-center gap-1.5 flex-wrap">
+                        {eq.name}
+                        <span className="text-muted-foreground text-xs">
+                          (S/ {price.toFixed(2)} / sesión)
+                        </span>
+                      </Label>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="date">Fecha</Label>
             <Input
@@ -331,17 +448,31 @@ export default function AddAppointmentDialog() {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="price">Precio (S/)</Label>
-            <Input
-              id="price"
-              type="number"
-              value={formData.price}
-              onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
-              required
-              data-testid="input-appointment-price"
-            />
+
+          <div className="border rounded-md p-3 bg-primary/5 space-y-2" data-testid="section-price-breakdown">
+            <Label className="text-sm font-medium">Desglose de Precio</Label>
+            <div className="space-y-1 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Sesión base</span>
+                <span data-testid="text-base-price">S/ {getBasePrice().toFixed(2)}</span>
+              </div>
+              {selectedEquipmentIds.map(eqId => {
+                const eq = equipmentList.find(e => e.id === eqId);
+                if (!eq) return null;
+                return (
+                  <div key={eqId} className="flex items-center justify-between gap-2">
+                    <span className="text-muted-foreground">{eq.name}</span>
+                    <span data-testid={`text-equipment-price-${eqId}`}>S/ {getEquipmentPrice(eqId).toFixed(2)}</span>
+                  </div>
+                );
+              })}
+              <div className="border-t pt-1 mt-1 flex items-center justify-between gap-2 font-medium">
+                <span>Total</span>
+                <span data-testid="text-total-price">S/ {calculatedPrice.toFixed(2)}</span>
+              </div>
+            </div>
           </div>
+
           {activeSpots.length > 0 && (() => {
             const availableSpots = getAvailableSpots();
             const noSpotsAvailable = !!(formData.date && formData.time && availableSpots.length === 0);
