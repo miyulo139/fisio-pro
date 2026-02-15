@@ -7,12 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
-import { CalendarPlus, Calendar as CalendarIcon, Clock, AlertCircle, Info } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { CalendarPlus, Calendar as CalendarIcon, Clock, AlertCircle, Info, Car } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import type { Patient, InsertAppointment, Appointment, Therapist, TherapistAvailability } from '@shared/schema';
+import type { Patient, InsertAppointment, Appointment, Therapist, TherapistAvailability, ParkingSpot, ParkingReservation } from '@shared/schema';
 
 const WEEKDAY_SLOTS = [
   '08:00', '08:40', '09:20', '10:00', '10:40', '11:20',
@@ -47,6 +48,8 @@ export default function AddMultipleAppointmentsDialog() {
   const [price, setPrice] = useState(150);
   const [selectedDates, setSelectedDates] = useState<Date[]>([]);
   const [timesByDate, setTimesByDate] = useState<Record<string, string>>({});
+  const [wantParking, setWantParking] = useState(false);
+  const [parkingByDate, setParkingByDate] = useState<Record<string, string>>({});
   const { toast } = useToast();
 
   const { data: patients = [] } = useQuery<Patient[]>({
@@ -66,6 +69,26 @@ export default function AddMultipleAppointmentsDialog() {
     enabled: !!therapistId,
   });
 
+  const { data: parkingSpots = [] } = useQuery<ParkingSpot[]>({
+    queryKey: ['/api/parking-spots'],
+    enabled: open,
+  });
+
+  const { data: parkingReservations = [] } = useQuery<ParkingReservation[]>({
+    queryKey: ['/api/parking-reservations'],
+    enabled: open && wantParking,
+  });
+
+  const activeSpots = parkingSpots.filter(s => s.isActive === 1);
+
+  const getAvailableSpotsForSlot = (dateStr: string, time: string): ParkingSpot[] => {
+    if (!dateStr || !time) return activeSpots;
+    const occupiedSpotIds = parkingReservations
+      .filter(r => r.date === dateStr && r.time === time && r.status === 'reserved')
+      .map(r => r.spotId);
+    return activeSpots.filter(s => !occupiedSpotIds.includes(s.id));
+  };
+
   const isTimeOutsideAvailability = (dateStr: string, time: string): boolean => {
     if (!therapistId || therapistAvailability.length === 0) return false;
     const date = new Date(dateStr + 'T12:00:00');
@@ -77,14 +100,39 @@ export default function AddMultipleAppointmentsDialog() {
 
   const createMultipleAppointmentsMutation = useMutation({
     mutationFn: async (appointments: InsertAppointment[]) => {
-      return await apiRequest('POST', '/api/appointments/bulk', appointments);
+      const result = await apiRequest('POST', '/api/appointments/bulk', appointments);
+      const created = await result.json();
+
+      if (wantParking && Object.keys(parkingByDate).length > 0) {
+        const createdAppointments = Array.isArray(created) ? created : [];
+        for (const apt of createdAppointments) {
+          const spotId = parkingByDate[apt.date];
+          if (spotId) {
+            try {
+              await apiRequest('POST', '/api/parking-reservations', {
+                spotId,
+                appointmentId: apt.id,
+                patientId: apt.patientId,
+                date: apt.date,
+                time: apt.time,
+              });
+            } catch (e) {
+              console.error('Failed to create parking reservation:', e);
+            }
+          }
+        }
+        queryClient.invalidateQueries({ queryKey: ['/api/parking-reservations'] });
+      }
+
+      return created;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/appointments'] });
       queryClient.invalidateQueries({ queryKey: ['/api/stats/dashboard'] });
+      const parkingCount = Object.keys(parkingByDate).length;
       toast({
         title: "Citas agendadas",
-        description: `${selectedDates.length} citas agendadas exitosamente`,
+        description: `${selectedDates.length} citas agendadas exitosamente${wantParking && parkingCount > 0 ? ` con ${parkingCount} estacionamiento${parkingCount !== 1 ? 's' : ''}` : ''}`,
       });
       resetForm();
     },
@@ -103,6 +151,8 @@ export default function AddMultipleAppointmentsDialog() {
     setPrice(150);
     setSelectedDates([]);
     setTimesByDate({});
+    setWantParking(false);
+    setParkingByDate({});
     setStep('patient');
     setOpen(false);
   };
@@ -594,6 +644,73 @@ export default function AddMultipleAppointmentsDialog() {
                 </div>
               </div>
 
+              {activeSpots.length > 0 && (
+                <Card>
+                  <CardContent className="pt-6 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <Checkbox
+                        id="wantParkingMulti"
+                        checked={wantParking}
+                        onCheckedChange={(checked) => {
+                          setWantParking(!!checked);
+                          if (!checked) setParkingByDate({});
+                        }}
+                        data-testid="checkbox-parking-multi"
+                      />
+                      <Label htmlFor="wantParkingMulti" className="flex items-center gap-2 cursor-pointer">
+                        <Car className="h-4 w-4" />
+                        Reservar estacionamiento
+                      </Label>
+                    </div>
+
+                    {wantParking && (
+                      <div className="space-y-2 max-h-48 overflow-y-auto border rounded-lg p-3 bg-muted/30">
+                        {selectedDates.sort((a, b) => a.getTime() - b.getTime()).map((date, idx) => {
+                          const dateStr = formatDateKey(date);
+                          const time = timesByDate[dateStr];
+                          const availableSpots = getAvailableSpotsForSlot(dateStr, time);
+
+                          return (
+                            <div key={idx} className="flex items-center justify-between gap-2 p-2 border rounded-lg" data-testid={`parking-date-${idx}`}>
+                              <span className="text-sm font-medium min-w-0 truncate">{formatDate(date)}</span>
+                              {availableSpots.length > 0 ? (
+                                <Select
+                                  value={parkingByDate[dateStr] || ''}
+                                  onValueChange={(val) => {
+                                    setParkingByDate(prev => {
+                                      if (val === 'none') {
+                                        const next = { ...prev };
+                                        delete next[dateStr];
+                                        return next;
+                                      }
+                                      return { ...prev, [dateStr]: val };
+                                    });
+                                  }}
+                                >
+                                  <SelectTrigger className="w-40" data-testid={`select-parking-spot-${idx}`}>
+                                    <SelectValue placeholder="Sin estac." />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="none">Sin estac.</SelectItem>
+                                    {availableSpots.map(spot => (
+                                      <SelectItem key={spot.id} value={spot.id}>
+                                        {spot.name}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              ) : (
+                                <Badge variant="secondary">Sin disponibilidad</Badge>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              )}
+
               <Card className="bg-primary/5 border-primary/20">
                 <CardContent className="pt-6">
                   <div className="space-y-2">
@@ -613,6 +730,15 @@ export default function AddMultipleAppointmentsDialog() {
                       <span className="text-muted-foreground">Precio por cita:</span>
                       <span className="font-semibold">S/{price}</span>
                     </div>
+                    {wantParking && Object.keys(parkingByDate).length > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Estacionamientos:</span>
+                        <span className="font-semibold flex items-center gap-1">
+                          <Car className="h-3 w-3" />
+                          {Object.keys(parkingByDate).length}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-base font-bold border-t pt-2 mt-2">
                       <span>Total:</span>
                       <span className="text-primary">S/{price * selectedDates.length}</span>
