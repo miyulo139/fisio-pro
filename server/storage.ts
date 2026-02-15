@@ -36,6 +36,14 @@ import {
   type InsertTherapistAvailability,
   type ParkingReservation,
   type InsertParkingReservation,
+  type PricingConfig,
+  type InsertPricingConfig,
+  type Equipment,
+  type InsertEquipment,
+  type InsurancePlan,
+  type InsertInsurancePlan,
+  type InsuranceEquipmentPricing,
+  type InsertInsuranceEquipmentPricing,
   users,
   patients,
   therapists,
@@ -54,6 +62,10 @@ import {
   medicalAppointments,
   parkingSpots,
   parkingReservations,
+  pricingConfig,
+  equipment,
+  insurancePlans,
+  insuranceEquipmentPricing,
 } from "@shared/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 
@@ -175,6 +187,29 @@ export interface IStorage {
   updateParkingReservation(id: string, reservation: Partial<InsertParkingReservation>): Promise<ParkingReservation | undefined>;
   deleteParkingReservation(id: string): Promise<boolean>;
   deleteParkingReservationsByAppointment(appointmentId: string): Promise<boolean>;
+
+  // Pricing Config methods
+  getPricingConfig(): Promise<PricingConfig | undefined>;
+  upsertPricingConfig(config: InsertPricingConfig): Promise<PricingConfig>;
+
+  // Equipment methods
+  getAllEquipment(): Promise<Equipment[]>;
+  getEquipment(id: string): Promise<Equipment | undefined>;
+  createEquipment(item: InsertEquipment): Promise<Equipment>;
+  updateEquipment(id: string, item: Partial<InsertEquipment>): Promise<Equipment | undefined>;
+  deleteEquipment(id: string): Promise<boolean>;
+
+  // Insurance Plan methods
+  getAllInsurancePlans(): Promise<InsurancePlan[]>;
+  getInsurancePlan(id: string): Promise<InsurancePlan | undefined>;
+  createInsurancePlan(plan: InsertInsurancePlan): Promise<InsurancePlan>;
+  updateInsurancePlan(id: string, plan: Partial<InsertInsurancePlan>): Promise<InsurancePlan | undefined>;
+  deleteInsurancePlan(id: string): Promise<boolean>;
+
+  // Insurance Equipment Pricing methods
+  getInsuranceEquipmentPricing(insurancePlanId: string): Promise<InsuranceEquipmentPricing[]>;
+  upsertInsuranceEquipmentPricing(data: InsertInsuranceEquipmentPricing): Promise<InsuranceEquipmentPricing>;
+  deleteInsuranceEquipmentPricing(id: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -659,6 +694,100 @@ export class DatabaseStorage implements IStorage {
   async deleteParkingReservationsByAppointment(appointmentId: string): Promise<boolean> {
     await db.delete(parkingReservations).where(eq(parkingReservations.appointmentId, appointmentId));
     return true;
+  }
+
+  // Pricing Config methods
+  async getPricingConfig(): Promise<PricingConfig | undefined> {
+    const result = await db.select().from(pricingConfig).limit(1);
+    return result[0];
+  }
+
+  async upsertPricingConfig(config: InsertPricingConfig): Promise<PricingConfig> {
+    const existing = await this.getPricingConfig();
+    if (existing) {
+      const result = await db.update(pricingConfig).set({ ...config, updatedAt: new Date() }).where(eq(pricingConfig.id, existing.id)).returning();
+      return result[0];
+    }
+    const result = await db.insert(pricingConfig).values(config).returning();
+    return result[0];
+  }
+
+  // Equipment methods
+  async getAllEquipment(): Promise<Equipment[]> {
+    return await db.select().from(equipment).orderBy(equipment.name);
+  }
+
+  async getEquipment(id: string): Promise<Equipment | undefined> {
+    const result = await db.select().from(equipment).where(eq(equipment.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createEquipment(item: InsertEquipment): Promise<Equipment> {
+    const result = await db.insert(equipment).values(item).returning();
+    return result[0];
+  }
+
+  async updateEquipment(id: string, item: Partial<InsertEquipment>): Promise<Equipment | undefined> {
+    const result = await db.update(equipment).set(item).where(eq(equipment.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteEquipment(id: string): Promise<boolean> {
+    const result = await db.delete(equipment).where(eq(equipment.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Insurance Plan methods
+  async getAllInsurancePlans(): Promise<InsurancePlan[]> {
+    return await db.select().from(insurancePlans).orderBy(insurancePlans.name);
+  }
+
+  async getInsurancePlan(id: string): Promise<InsurancePlan | undefined> {
+    const result = await db.select().from(insurancePlans).where(eq(insurancePlans.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createInsurancePlan(plan: InsertInsurancePlan): Promise<InsurancePlan> {
+    const result = await db.insert(insurancePlans).values(plan).returning();
+    return result[0];
+  }
+
+  async updateInsurancePlan(id: string, plan: Partial<InsertInsurancePlan>): Promise<InsurancePlan | undefined> {
+    const result = await db.update(insurancePlans).set(plan).where(eq(insurancePlans.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteInsurancePlan(id: string): Promise<boolean> {
+    const result = await db.delete(insurancePlans).where(eq(insurancePlans.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Insurance Equipment Pricing methods
+  async getInsuranceEquipmentPricing(insurancePlanId: string): Promise<InsuranceEquipmentPricing[]> {
+    return await db.select().from(insuranceEquipmentPricing)
+      .where(eq(insuranceEquipmentPricing.insurancePlanId, insurancePlanId));
+  }
+
+  async upsertInsuranceEquipmentPricing(data: InsertInsuranceEquipmentPricing): Promise<InsuranceEquipmentPricing> {
+    const existing = await db.select().from(insuranceEquipmentPricing)
+      .where(and(
+        eq(insuranceEquipmentPricing.insurancePlanId, data.insurancePlanId),
+        eq(insuranceEquipmentPricing.equipmentId, data.equipmentId)
+      )).limit(1);
+    if (existing[0]) {
+      const result = await db.update(insuranceEquipmentPricing)
+        .set({ pricePerSession: data.pricePerSession })
+        .where(eq(insuranceEquipmentPricing.id, existing[0].id))
+        .returning();
+      return result[0];
+    }
+    const result = await db.insert(insuranceEquipmentPricing).values(data).returning();
+    return result[0];
+  }
+
+  async deleteInsuranceEquipmentPricing(id: string): Promise<boolean> {
+    const result = await db.delete(insuranceEquipmentPricing).where(eq(insuranceEquipmentPricing.id, id)).returning();
+    return result.length > 0;
   }
 }
 

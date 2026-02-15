@@ -15,6 +15,10 @@ import {
   insertMedicalAppointmentSchema,
   insertParkingSpotSchema,
   insertParkingReservationSchema,
+  insertPricingConfigSchema,
+  insertEquipmentSchema,
+  insertInsurancePlanSchema,
+  insertInsuranceEquipmentPricingSchema,
 } from "@shared/schema";
 import { z } from "zod";
 import { sendWhatsAppMessage, isTwilioConnected, getTwilioClient } from "./twilioClient";
@@ -1448,6 +1452,168 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.sendStatus(204);
     } catch (error) {
       res.status(500).json({ error: "Failed to delete reservation" });
+    }
+  });
+
+  // ===== PRICING CONFIG ROUTES =====
+  app.get("/api/pricing-config", async (_req, res) => {
+    try {
+      const config = await storage.getPricingConfig();
+      if (!config) {
+        const defaultConfig = await storage.upsertPricingConfig({
+          individualSessionPrice: "150.00",
+          packSessionCount: 10,
+          packPrice: "1500.00",
+        });
+        return res.json(defaultConfig);
+      }
+      res.json(config);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get pricing config" });
+    }
+  });
+
+  app.put("/api/pricing-config", async (req, res) => {
+    try {
+      const parsed = insertPricingConfigSchema.parse(req.body);
+      const config = await storage.upsertPricingConfig(parsed);
+      res.json(config);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid pricing config", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to update pricing config" });
+    }
+  });
+
+  // ===== EQUIPMENT ROUTES =====
+  app.get("/api/equipment", async (_req, res) => {
+    try {
+      const items = await storage.getAllEquipment();
+      res.json(items);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get equipment" });
+    }
+  });
+
+  app.post("/api/equipment", async (req, res) => {
+    try {
+      const parsed = insertEquipmentSchema.parse(req.body);
+      const item = await storage.createEquipment(parsed);
+      res.status(201).json(item);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid equipment data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create equipment" });
+    }
+  });
+
+  app.patch("/api/equipment/:id", async (req, res) => {
+    try {
+      const parsed = insertEquipmentSchema.partial().parse(req.body);
+      const item = await storage.updateEquipment(req.params.id, parsed);
+      if (!item) return res.status(404).json({ error: "Equipment not found" });
+      res.json(item);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update equipment" });
+    }
+  });
+
+  app.delete("/api/equipment/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteEquipment(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "Equipment not found" });
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete equipment" });
+    }
+  });
+
+  // ===== INSURANCE PLAN ROUTES =====
+  app.get("/api/insurance-plans", async (_req, res) => {
+    try {
+      const plans = await storage.getAllInsurancePlans();
+      res.json(plans);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get insurance plans" });
+    }
+  });
+
+  app.post("/api/insurance-plans", async (req, res) => {
+    try {
+      const parsed = insertInsurancePlanSchema.parse(req.body);
+      const plan = await storage.createInsurancePlan(parsed);
+      res.status(201).json(plan);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ error: "Invalid insurance plan data", details: error.errors });
+      }
+      res.status(500).json({ error: "Failed to create insurance plan" });
+    }
+  });
+
+  app.patch("/api/insurance-plans/:id", async (req, res) => {
+    try {
+      const parsed = insertInsurancePlanSchema.partial().parse(req.body);
+      const plan = await storage.updateInsurancePlan(req.params.id, parsed);
+      if (!plan) return res.status(404).json({ error: "Insurance plan not found" });
+      res.json(plan);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update insurance plan" });
+    }
+  });
+
+  app.delete("/api/insurance-plans/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteInsurancePlan(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "Insurance plan not found" });
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete insurance plan" });
+    }
+  });
+
+  // ===== INSURANCE EQUIPMENT PRICING ROUTES =====
+  app.get("/api/insurance-equipment-pricing/:insurancePlanId", async (req, res) => {
+    try {
+      const pricing = await storage.getInsuranceEquipmentPricing(req.params.insurancePlanId);
+      res.json(pricing);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to get insurance equipment pricing" });
+    }
+  });
+
+  app.put("/api/insurance-equipment-pricing", async (req, res) => {
+    try {
+      const { insurancePlanId, pricings } = req.body;
+      if (!insurancePlanId || !Array.isArray(pricings)) {
+        return res.status(400).json({ error: "insurancePlanId and pricings array required" });
+      }
+      const results = [];
+      for (const p of pricings) {
+        if (p.pricePerSession && p.pricePerSession !== "" && p.pricePerSession !== "0.00") {
+          const result = await storage.upsertInsuranceEquipmentPricing({
+            insurancePlanId,
+            equipmentId: p.equipmentId,
+            pricePerSession: p.pricePerSession,
+          });
+          results.push(result);
+        }
+      }
+      res.json(results);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update insurance equipment pricing" });
+    }
+  });
+
+  app.delete("/api/insurance-equipment-pricing/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteInsuranceEquipmentPricing(req.params.id);
+      if (!deleted) return res.status(404).json({ error: "Pricing not found" });
+      res.sendStatus(204);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete insurance equipment pricing" });
     }
   });
 

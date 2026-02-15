@@ -321,6 +321,84 @@ export const insertParkingReservationSchema = createInsertSchema(parkingReservat
 export type InsertParkingReservation = z.infer<typeof insertParkingReservationSchema>;
 export type ParkingReservation = typeof parkingReservations.$inferSelect;
 
+// Pricing Configuration table - singleton for base pricing
+export const pricingConfig = pgTable("pricing_config", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  individualSessionPrice: decimal("individual_session_price", { precision: 10, scale: 2 }).notNull().default("150.00"),
+  packSessionCount: integer("pack_session_count").notNull().default(10),
+  packPrice: decimal("pack_price", { precision: 10, scale: 2 }).notNull().default("1500.00"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+export const insertPricingConfigSchema = createInsertSchema(pricingConfig).omit({
+  id: true,
+  updatedAt: true,
+}).extend({
+  individualSessionPrice: z.string().or(z.number().transform(n => n.toString())).optional(),
+  packPrice: z.string().or(z.number().transform(n => n.toString())).optional(),
+});
+
+export type InsertPricingConfig = z.infer<typeof insertPricingConfigSchema>;
+export type PricingConfig = typeof pricingConfig.$inferSelect;
+
+// Equipment/Agents table - additional items that can be used in sessions
+export const equipment = pgTable("equipment", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  basePricePerSession: decimal("base_price_per_session", { precision: 10, scale: 2 }).notNull().default("0.00"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertEquipmentSchema = createInsertSchema(equipment).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  basePricePerSession: z.string().or(z.number().transform(n => n.toString())).optional(),
+});
+
+export type InsertEquipment = z.infer<typeof insertEquipmentSchema>;
+export type Equipment = typeof equipment.$inferSelect;
+
+// Insurance Plans table - different insurance/convenio plans with custom pricing
+export const insurancePlans = pgTable("insurance_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  individualSessionPrice: decimal("individual_session_price", { precision: 10, scale: 2 }),
+  packPrice: decimal("pack_price", { precision: 10, scale: 2 }),
+  packSessionCount: integer("pack_session_count"),
+  isActive: integer("is_active").notNull().default(1),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
+export const insertInsurancePlanSchema = createInsertSchema(insurancePlans).omit({
+  id: true,
+  createdAt: true,
+}).extend({
+  individualSessionPrice: z.string().or(z.number().transform(n => n.toString())).nullable().optional(),
+  packPrice: z.string().or(z.number().transform(n => n.toString())).nullable().optional(),
+});
+
+export type InsertInsurancePlan = z.infer<typeof insertInsurancePlanSchema>;
+export type InsurancePlan = typeof insurancePlans.$inferSelect;
+
+// Insurance Equipment Pricing - custom equipment prices per insurance plan
+export const insuranceEquipmentPricing = pgTable("insurance_equipment_pricing", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  insurancePlanId: varchar("insurance_plan_id").notNull().references(() => insurancePlans.id, { onDelete: "cascade" }),
+  equipmentId: varchar("equipment_id").notNull().references(() => equipment.id, { onDelete: "cascade" }),
+  pricePerSession: decimal("price_per_session", { precision: 10, scale: 2 }).notNull().default("0.00"),
+});
+
+export const insertInsuranceEquipmentPricingSchema = createInsertSchema(insuranceEquipmentPricing).omit({
+  id: true,
+}).extend({
+  pricePerSession: z.string().or(z.number().transform(n => n.toString())).optional(),
+});
+
+export type InsertInsuranceEquipmentPricing = z.infer<typeof insertInsuranceEquipmentPricingSchema>;
+export type InsuranceEquipmentPricing = typeof insuranceEquipmentPricing.$inferSelect;
+
 // WhatsApp message direction enum
 export const messageDirectionEnum = pgEnum("message_direction", ["inbound", "outbound"]);
 

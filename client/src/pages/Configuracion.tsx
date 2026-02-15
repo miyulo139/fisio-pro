@@ -10,8 +10,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Pencil, Trash2, MessageCircle, HelpCircle, ToggleLeft, ToggleRight, UserCog, Stethoscope, Car, Clock } from "lucide-react";
-import type { Faq, Therapist, MedicalProfessional, MedicalAvailability, TherapistAvailability, ParkingSpot } from "@shared/schema";
+import { Plus, Pencil, Trash2, MessageCircle, HelpCircle, ToggleLeft, ToggleRight, UserCog, Stethoscope, Car, Clock, DollarSign, Zap, Shield } from "lucide-react";
+import type { Faq, Therapist, MedicalProfessional, MedicalAvailability, TherapistAvailability, ParkingSpot, PricingConfig, Equipment, InsurancePlan, InsuranceEquipmentPricing } from "@shared/schema";
 
 const FAQ_CATEGORIES = ["General", "Precios", "Servicios", "Horarios", "Tratamientos", "Ubicación"];
 
@@ -55,6 +55,15 @@ export default function Configuracion() {
   const [editingParking, setEditingParking] = useState<ParkingSpot | null>(null);
   const [parkingForm, setParkingForm] = useState({ name: "", color: "#E67E22" });
 
+  const [pricingForm, setPricingForm] = useState({ individualSessionPrice: "150.00", packSessionCount: 10, packPrice: "1500.00" });
+  const [showEquipmentDialog, setShowEquipmentDialog] = useState(false);
+  const [editingEquipment, setEditingEquipment] = useState<Equipment | null>(null);
+  const [equipmentForm, setEquipmentForm] = useState({ name: "", basePricePerSession: "0.00" });
+  const [showInsuranceDialog, setShowInsuranceDialog] = useState(false);
+  const [editingInsurance, setEditingInsurance] = useState<InsurancePlan | null>(null);
+  const [insuranceForm, setInsuranceForm] = useState({ name: "", individualSessionPrice: "", packPrice: "", packSessionCount: "" });
+  const [insuranceEquipmentPrices, setInsuranceEquipmentPrices] = useState<Record<string, string>>({});
+
   const { data: faqsList = [], isLoading } = useQuery<Faq[]>({
     queryKey: ["/api/faqs"],
   });
@@ -75,6 +84,23 @@ export default function Configuracion() {
     queryKey: ["/api/parking-spots"],
   });
 
+  const { data: pricingConfigData, isLoading: isLoadingPricing } = useQuery<PricingConfig>({
+    queryKey: ["/api/pricing-config"],
+  });
+
+  const { data: equipmentList = [], isLoading: isLoadingEquipment } = useQuery<Equipment[]>({
+    queryKey: ["/api/equipment"],
+  });
+
+  const { data: insurancePlansList = [], isLoading: isLoadingInsurance } = useQuery<InsurancePlan[]>({
+    queryKey: ["/api/insurance-plans"],
+  });
+
+  const { data: currentInsuranceEquipmentPricing } = useQuery<InsuranceEquipmentPricing[]>({
+    queryKey: ["/api/insurance-equipment-pricing", editingInsurance?.id],
+    enabled: !!editingInsurance,
+  });
+
   const { data: currentTherapistAvailability } = useQuery<TherapistAvailability[]>({
     queryKey: ["/api/therapist-availability", editingTherapist?.id],
     enabled: !!editingTherapist,
@@ -84,6 +110,26 @@ export default function Configuracion() {
     queryKey: ["/api/medical-availability", editingProfessional?.id],
     enabled: !!editingProfessional,
   });
+
+  useEffect(() => {
+    if (pricingConfigData) {
+      setPricingForm({
+        individualSessionPrice: pricingConfigData.individualSessionPrice,
+        packSessionCount: pricingConfigData.packSessionCount,
+        packPrice: pricingConfigData.packPrice,
+      });
+    }
+  }, [pricingConfigData]);
+
+  useEffect(() => {
+    if (currentInsuranceEquipmentPricing && editingInsurance) {
+      const prices: Record<string, string> = {};
+      currentInsuranceEquipmentPricing.forEach(p => {
+        prices[p.equipmentId] = p.pricePerSession;
+      });
+      setInsuranceEquipmentPrices(prices);
+    }
+  }, [currentInsuranceEquipmentPricing, editingInsurance]);
 
   useEffect(() => {
     if (currentTherapistAvailability && editingTherapist) {
@@ -271,6 +317,160 @@ export default function Configuracion() {
       toast({ title: "Estacionamiento eliminado" });
     },
   });
+
+  const updatePricingConfigMutation = useMutation({
+    mutationFn: (data: { individualSessionPrice: string; packSessionCount: number; packPrice: string }) =>
+      apiRequest("PUT", "/api/pricing-config", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/pricing-config"] });
+      toast({ title: "Precios base actualizados exitosamente" });
+    },
+  });
+
+  const createEquipmentMutation = useMutation({
+    mutationFn: (data: { name: string; basePricePerSession: string }) =>
+      apiRequest("POST", "/api/equipment", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/equipment"] });
+      setShowEquipmentDialog(false);
+      resetEquipmentForm();
+      toast({ title: "Equipo creado exitosamente" });
+    },
+  });
+
+  const updateEquipmentMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<Equipment> }) =>
+      apiRequest("PATCH", `/api/equipment/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/equipment"] });
+      setShowEquipmentDialog(false);
+      setEditingEquipment(null);
+      resetEquipmentForm();
+      toast({ title: "Equipo actualizado exitosamente" });
+    },
+  });
+
+  const deleteEquipmentMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/equipment/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/equipment"] });
+      toast({ title: "Equipo eliminado" });
+    },
+  });
+
+  const createInsurancePlanMutation = useMutation({
+    mutationFn: (data: { name: string; individualSessionPrice?: string | null; packPrice?: string | null; packSessionCount?: number | null }) =>
+      apiRequest("POST", "/api/insurance-plans", data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/insurance-plans"] });
+      setShowInsuranceDialog(false);
+      resetInsuranceForm();
+      toast({ title: "Plan de seguro creado exitosamente" });
+    },
+  });
+
+  const updateInsurancePlanMutation = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: Partial<InsurancePlan> }) =>
+      apiRequest("PATCH", `/api/insurance-plans/${id}`, data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/insurance-plans"] });
+      setShowInsuranceDialog(false);
+      setEditingInsurance(null);
+      resetInsuranceForm();
+      toast({ title: "Plan de seguro actualizado exitosamente" });
+    },
+  });
+
+  const deleteInsurancePlanMutation = useMutation({
+    mutationFn: (id: string) => apiRequest("DELETE", `/api/insurance-plans/${id}`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/insurance-plans"] });
+      toast({ title: "Plan de seguro eliminado" });
+    },
+  });
+
+  const saveInsuranceEquipmentPricingMutation = useMutation({
+    mutationFn: (data: { insurancePlanId: string; pricings: { equipmentId: string; pricePerSession: string }[] }) =>
+      apiRequest("PUT", "/api/insurance-equipment-pricing", data),
+    onSuccess: () => {
+      if (editingInsurance) {
+        queryClient.invalidateQueries({ queryKey: ["/api/insurance-equipment-pricing", editingInsurance.id] });
+      }
+      toast({ title: "Precios de equipos actualizados" });
+    },
+  });
+
+  function resetEquipmentForm() {
+    setEquipmentForm({ name: "", basePricePerSession: "0.00" });
+    setEditingEquipment(null);
+  }
+
+  function openEditEquipmentDialog(item: Equipment) {
+    setEditingEquipment(item);
+    setEquipmentForm({ name: item.name, basePricePerSession: item.basePricePerSession });
+    setShowEquipmentDialog(true);
+  }
+
+  function openCreateEquipmentDialog() {
+    resetEquipmentForm();
+    setShowEquipmentDialog(true);
+  }
+
+  function handleSaveEquipment() {
+    if (!equipmentForm.name.trim()) {
+      toast({ title: "El nombre es obligatorio", variant: "destructive" });
+      return;
+    }
+    if (editingEquipment) {
+      updateEquipmentMutation.mutate({ id: editingEquipment.id, data: equipmentForm });
+    } else {
+      createEquipmentMutation.mutate(equipmentForm);
+    }
+  }
+
+  function resetInsuranceForm() {
+    setInsuranceForm({ name: "", individualSessionPrice: "", packPrice: "", packSessionCount: "" });
+    setInsuranceEquipmentPrices({});
+    setEditingInsurance(null);
+  }
+
+  function openEditInsuranceDialog(plan: InsurancePlan) {
+    setEditingInsurance(plan);
+    setInsuranceForm({
+      name: plan.name,
+      individualSessionPrice: plan.individualSessionPrice || "",
+      packPrice: plan.packPrice || "",
+      packSessionCount: plan.packSessionCount?.toString() || "",
+    });
+    setShowInsuranceDialog(true);
+  }
+
+  function openCreateInsuranceDialog() {
+    resetInsuranceForm();
+    setShowInsuranceDialog(true);
+  }
+
+  function handleSaveInsurance() {
+    if (!insuranceForm.name.trim()) {
+      toast({ title: "El nombre es obligatorio", variant: "destructive" });
+      return;
+    }
+    const data = {
+      name: insuranceForm.name,
+      individualSessionPrice: insuranceForm.individualSessionPrice || null,
+      packPrice: insuranceForm.packPrice || null,
+      packSessionCount: insuranceForm.packSessionCount ? parseInt(insuranceForm.packSessionCount) : null,
+    };
+    if (editingInsurance) {
+      updateInsurancePlanMutation.mutate({ id: editingInsurance.id, data });
+      const pricings = Object.entries(insuranceEquipmentPrices)
+        .filter(([, price]) => price.trim() !== "")
+        .map(([equipmentId, pricePerSession]) => ({ equipmentId, pricePerSession }));
+      saveInsuranceEquipmentPricingMutation.mutate({ insurancePlanId: editingInsurance.id, pricings });
+    } else {
+      createInsurancePlanMutation.mutate(data);
+    }
+  }
 
   function resetTherapistForm() {
     setTherapistForm({ name: "", specialty: "", color: "#64B6AC" });
@@ -494,6 +694,202 @@ export default function Configuracion() {
           </CardContent>
         </Card>
       </div>
+
+      <Card data-testid="card-precios-tarifas">
+        <CardHeader className="flex flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <DollarSign className="h-5 w-5" />
+            <CardTitle>Precios y Tarifas</CardTitle>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-8">
+          <div className="space-y-4" data-testid="section-precios-base">
+            <h3 className="text-lg font-semibold flex items-center gap-2">
+              <DollarSign className="h-4 w-4" />
+              Precios Base
+            </h3>
+            {isLoadingPricing ? (
+              <p className="text-muted-foreground text-center py-4">Cargando...</p>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <label className="text-sm font-medium">Precio Sesión Individual (S/)</label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={pricingForm.individualSessionPrice}
+                      onChange={(e) => setPricingForm(prev => ({ ...prev, individualSessionPrice: e.target.value }))}
+                      data-testid="input-individual-session-price"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Cantidad de Sesiones en Pack</label>
+                    <Input
+                      type="number"
+                      value={pricingForm.packSessionCount}
+                      onChange={(e) => setPricingForm(prev => ({ ...prev, packSessionCount: parseInt(e.target.value) || 0 }))}
+                      data-testid="input-pack-session-count"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium">Precio Total del Pack (S/)</label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={pricingForm.packPrice}
+                      onChange={(e) => setPricingForm(prev => ({ ...prev, packPrice: e.target.value }))}
+                      data-testid="input-pack-price"
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between flex-wrap gap-4">
+                  <p className="text-sm text-muted-foreground" data-testid="text-pack-price-per-session">
+                    Precio por sesión en pack: S/ {pricingForm.packSessionCount > 0 ? (parseFloat(pricingForm.packPrice) / pricingForm.packSessionCount).toFixed(2) : "0.00"}
+                  </p>
+                  <Button
+                    onClick={() => updatePricingConfigMutation.mutate(pricingForm)}
+                    disabled={updatePricingConfigMutation.isPending}
+                    data-testid="button-save-pricing"
+                  >
+                    {updatePricingConfigMutation.isPending ? "Guardando..." : "Guardar Precios Base"}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="border-t pt-6 space-y-4" data-testid="section-equipos">
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <h3 className="text-lg font-semibold flex items-center gap-2">
+                <Zap className="h-4 w-4" />
+                Equipos / Agentes
+              </h3>
+              <Button onClick={openCreateEquipmentDialog} data-testid="button-add-equipment">
+                <Plus className="h-4 w-4 mr-2" />
+                Agregar Equipo
+              </Button>
+            </div>
+            {isLoadingEquipment ? (
+              <p className="text-muted-foreground text-center py-4">Cargando...</p>
+            ) : equipmentList.length === 0 ? (
+              <div className="text-center py-8">
+                <Zap className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground">No hay equipos registrados</p>
+                <Button onClick={openCreateEquipmentDialog} className="mt-4" variant="outline">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Crear primer equipo
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {equipmentList.map((item) => (
+                  <div
+                    key={item.id}
+                    className={`flex items-center gap-3 p-4 rounded-lg border ${item.isActive === 1 ? 'bg-card' : 'bg-muted/50 opacity-60'}`}
+                    data-testid={`equipment-item-${item.id}`}
+                  >
+                    <Zap className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium">{item.name}</p>
+                      <p className="text-sm text-muted-foreground">S/ {item.basePricePerSession} por sesión</p>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openEditEquipmentDialog(item)}
+                        data-testid={`button-edit-equipment-${item.id}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          if (confirm("¿Estás seguro de eliminar este equipo?")) {
+                            deleteEquipmentMutation.mutate(item.id);
+                          }
+                        }}
+                        data-testid={`button-delete-equipment-${item.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="border-t pt-6 space-y-4" data-testid="section-seguros">
+            <div className="flex items-center justify-between flex-wrap gap-4">
+              <h3 className="text-lg font-semibold flex items-center gap-2">
+                <Shield className="h-4 w-4" />
+                Seguros y Convenios
+              </h3>
+              <Button onClick={openCreateInsuranceDialog} data-testid="button-add-insurance">
+                <Plus className="h-4 w-4 mr-2" />
+                Agregar Plan
+              </Button>
+            </div>
+            {isLoadingInsurance ? (
+              <p className="text-muted-foreground text-center py-4">Cargando...</p>
+            ) : insurancePlansList.length === 0 ? (
+              <div className="text-center py-8">
+                <Shield className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                <p className="text-muted-foreground">No hay planes de seguro registrados</p>
+                <Button onClick={openCreateInsuranceDialog} className="mt-4" variant="outline">
+                  <Plus className="h-4 w-4 mr-2" />
+                  Crear primer plan
+                </Button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {insurancePlansList.map((plan) => (
+                  <div
+                    key={plan.id}
+                    className={`flex items-center gap-3 p-4 rounded-lg border ${plan.isActive === 1 ? 'bg-card' : 'bg-muted/50 opacity-60'}`}
+                    data-testid={`insurance-item-${plan.id}`}
+                  >
+                    <Shield className="h-4 w-4 text-muted-foreground shrink-0" />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium">{plan.name}</p>
+                      <div className="flex flex-wrap gap-2 text-sm text-muted-foreground">
+                        {plan.individualSessionPrice && <span>Sesión: S/ {plan.individualSessionPrice}</span>}
+                        {plan.packPrice && <span>Pack: S/ {plan.packPrice}</span>}
+                        {plan.packSessionCount && <span>({plan.packSessionCount} sesiones)</span>}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1 shrink-0">
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => openEditInsuranceDialog(plan)}
+                        data-testid={`button-edit-insurance-${plan.id}`}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        onClick={() => {
+                          if (confirm("¿Estás seguro de eliminar este plan?")) {
+                            deleteInsurancePlanMutation.mutate(plan.id);
+                          }
+                        }}
+                        data-testid={`button-delete-insurance-${plan.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4">
@@ -1092,6 +1488,130 @@ export default function Configuracion() {
               data-testid="button-save-parking"
             >
               {createParkingMutation.isPending || updateParkingMutation.isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showEquipmentDialog} onOpenChange={setShowEquipmentDialog}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingEquipment ? "Editar Equipo" : "Nuevo Equipo"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Nombre</label>
+              <Input
+                value={equipmentForm.name}
+                onChange={(e) => setEquipmentForm(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="Ej: Ultrasonido"
+                data-testid="input-equipment-name"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Precio Base por Sesión (S/)</label>
+              <Input
+                type="number"
+                step="0.01"
+                value={equipmentForm.basePricePerSession}
+                onChange={(e) => setEquipmentForm(prev => ({ ...prev, basePricePerSession: e.target.value }))}
+                data-testid="input-equipment-price"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" data-testid="button-cancel-equipment">Cancelar</Button>
+            </DialogClose>
+            <Button
+              onClick={handleSaveEquipment}
+              disabled={createEquipmentMutation.isPending || updateEquipmentMutation.isPending}
+              data-testid="button-save-equipment"
+            >
+              {createEquipmentMutation.isPending || updateEquipmentMutation.isPending ? "Guardando..." : "Guardar"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showInsuranceDialog} onOpenChange={setShowInsuranceDialog}>
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingInsurance ? "Editar Plan de Seguro" : "Nuevo Plan de Seguro"}</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium">Nombre del Plan</label>
+              <Input
+                value={insuranceForm.name}
+                onChange={(e) => setInsuranceForm(prev => ({ ...prev, name: e.target.value }))}
+                placeholder="Ej: Seguro Rímac"
+                data-testid="input-insurance-name"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Precio Sesión Individual (S/) - Dejar vacío para usar precio base</label>
+              <Input
+                type="number"
+                step="0.01"
+                value={insuranceForm.individualSessionPrice}
+                onChange={(e) => setInsuranceForm(prev => ({ ...prev, individualSessionPrice: e.target.value }))}
+                placeholder="Precio base por defecto"
+                data-testid="input-insurance-session-price"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Precio Total del Pack (S/) - Dejar vacío para usar precio base</label>
+              <Input
+                type="number"
+                step="0.01"
+                value={insuranceForm.packPrice}
+                onChange={(e) => setInsuranceForm(prev => ({ ...prev, packPrice: e.target.value }))}
+                placeholder="Precio base por defecto"
+                data-testid="input-insurance-pack-price"
+              />
+            </div>
+            <div>
+              <label className="text-sm font-medium">Sesiones en Pack - Dejar vacío para usar valor base</label>
+              <Input
+                type="number"
+                value={insuranceForm.packSessionCount}
+                onChange={(e) => setInsuranceForm(prev => ({ ...prev, packSessionCount: e.target.value }))}
+                placeholder="Valor base por defecto"
+                data-testid="input-insurance-pack-count"
+              />
+            </div>
+            {editingInsurance && equipmentList.length > 0 && (
+              <div className="space-y-3">
+                <label className="text-sm font-medium">Precios de Equipos para este Plan</label>
+                <p className="text-xs text-muted-foreground">Dejar vacío para usar el precio base del equipo</p>
+                {equipmentList.filter(e => e.isActive === 1).map((item) => (
+                  <div key={item.id} className="flex items-center gap-3">
+                    <span className="text-sm flex-1 min-w-0">{item.name} (Base: S/ {item.basePricePerSession})</span>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={insuranceEquipmentPrices[item.id] || ""}
+                      onChange={(e) => setInsuranceEquipmentPrices(prev => ({ ...prev, [item.id]: e.target.value }))}
+                      placeholder="Precio base"
+                      className="w-[140px]"
+                      data-testid={`input-insurance-equipment-price-${item.id}`}
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline" data-testid="button-cancel-insurance">Cancelar</Button>
+            </DialogClose>
+            <Button
+              onClick={handleSaveInsurance}
+              disabled={createInsurancePlanMutation.isPending || updateInsurancePlanMutation.isPending || saveInsuranceEquipmentPricingMutation.isPending}
+              data-testid="button-save-insurance"
+            >
+              {createInsurancePlanMutation.isPending || updateInsurancePlanMutation.isPending || saveInsuranceEquipmentPricingMutation.isPending ? "Guardando..." : "Guardar"}
             </Button>
           </DialogFooter>
         </DialogContent>
