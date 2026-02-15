@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Checkbox } from "@/components/ui/checkbox";
 import { CalendarPlus, Car } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import type { Patient, InsertAppointment, Therapist, Appointment, ParkingSpot, ParkingReservation } from '@shared/schema';
+import type { Patient, InsertAppointment, Therapist, Appointment, ParkingSpot, ParkingReservation, TherapistAvailability } from '@shared/schema';
 
 const WEEKDAY_SLOTS = [
   '08:00', '08:40', '09:20', '10:00', '10:40', '11:20',
@@ -65,6 +65,11 @@ export default function AddAppointmentDialog() {
     enabled: open,
   });
 
+  const { data: therapistAvailability = [] } = useQuery<TherapistAvailability[]>({
+    queryKey: ['/api/therapist-availability', formData.therapistId],
+    enabled: open && !!formData.therapistId,
+  });
+
   const { data: parkingReservations = [] } = useQuery<ParkingReservation[]>({
     queryKey: ['/api/parking-reservations'],
     enabled: open && wantParking,
@@ -86,6 +91,15 @@ export default function AddAppointmentDialog() {
 
   const selectedPatient = patients.find(p => p.id === formData.patientId);
   const isExclusive = selectedPatient?.requiresExclusiveSlot === 1;
+
+  const isTimeOutsideAvailability = (time: string): boolean => {
+    if (!formData.therapistId || !formData.date || therapistAvailability.length === 0) return false;
+    const date = new Date(formData.date + 'T12:00:00');
+    const dayOfWeek = date.getDay() === 0 ? 7 : date.getDay();
+    const dayAvail = therapistAvailability.find(a => a.dayOfWeek === dayOfWeek);
+    if (!dayAvail) return true;
+    return time < dayAvail.startTime || time >= dayAvail.endTime;
+  };
 
   const isTimeOccupied = (time: string): boolean => {
     if (!formData.therapistId || !formData.date) return false;
@@ -272,9 +286,11 @@ export default function AddAppointmentDialog() {
               <SelectContent>
                 {getTimeSlotsForDate(formData.date).map(time => {
                   const occupied = isTimeOccupied(time);
+                  const outsideAvailability = isTimeOutsideAvailability(time);
+                  const disabled = occupied || outsideAvailability;
                   return (
-                    <SelectItem key={time} value={time} disabled={occupied}>
-                      {time} {occupied && (isExclusive ? '(Ocupado)' : '(Lleno - 2/2)')}
+                    <SelectItem key={time} value={time} disabled={disabled}>
+                      {time} {outsideAvailability ? '(Fuera de horario)' : occupied ? (isExclusive ? '(Ocupado)' : '(Lleno - 2/2)') : ''}
                     </SelectItem>
                   );
                 })}

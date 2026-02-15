@@ -36,7 +36,7 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 #### Feature Specifications
 - **Dashboard**: Key statistics (total patients, revenue from paid appointments, sessions), monthly revenue chart, weekly occupancy, patient feedback graph by category (Attention, Facilities, Results, Punctuality, Communication), recent appointments. Revenue updates automatically on payment status change.
 - **Patient Management**: Full patient registration, search, alphabetical listing. Detailed patient view includes full information, upcoming appointments, complete treatment history, per-appointment payment status toggle, editable treatment notes, and statistical summary (total appointments, completed, total revenue, pending).
-- **Multi-Therapist Support**: Multiple physiotherapists with individual schedules and colors. Therapist management in Configuración page. Each appointment is assigned to a specific therapist. Each therapist can attend 2 patients per 40-min time slot.
+- **Multi-Therapist Support**: Multiple physiotherapists with individual schedules and colors. Therapist management in Configuración page. Each appointment is assigned to a specific therapist. Each therapist can attend 2 patients per 40-min time slot. Configurable availability schedule per therapist (day of week, start/end time) in Configuración. Appointment dialogs filter time slots based on therapist availability.
 - **Appointment Management**: Weekly schedule view (days as columns, each time slot cell shows 2 spaces per therapist with color-coding) and daily view with monthly calendar. Individual and multi-appointment scheduling. 40-minute session slots. A 4-step wizard for multiple appointments:
     1.  **Patient**: Select patient, therapist, and session price.
     2.  **Dates**: Interactive calendar (`react-day-picker`) with multi-date selection, availability indicators, and existing appointment counts.
@@ -78,9 +78,10 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 
 #### System Design Choices
 - **Backend Architecture**: PostgreSQL with Drizzle ORM.
-- **Database Schema**: Fifteen main tables: `patients`, `therapists`, `appointments` (with therapistId FK), `exercises`, `patient_exercises`, `patient_feedback`, `google_calendar_settings`, `session_packs`, `faqs`, `whatsapp_conversations`, `whatsapp_messages`, `medical_professionals`, `medical_availability`, `medical_appointments`, `parking_spots`, `parking_reservations`.
+- **Database Schema**: Sixteen main tables: `patients`, `therapists`, `therapist_availability`, `appointments` (with therapistId FK), `exercises`, `patient_exercises`, `patient_feedback`, `google_calendar_settings`, `session_packs`, `faqs`, `whatsapp_conversations`, `whatsapp_messages`, `medical_professionals`, `medical_availability`, `medical_appointments`, `parking_spots`, `parking_reservations`.
 - **API Endpoints**: Comprehensive RESTful API for CRUD operations on patients, therapists, appointments, exercises, patient-exercise assignments, patient feedback, FAQs, session packs, and WhatsApp conversations. Dedicated endpoints for dashboard statistics, feedback statistics, Google Calendar OAuth, and Twilio WhatsApp webhook.
   - Therapist Endpoints: `GET/POST /api/therapists`, `GET/PATCH/DELETE /api/therapists/:id`
+  - Therapist Availability Endpoints: `GET /api/therapist-availability/:therapistId`, `GET /api/therapist-availability`, `PUT /api/therapist-availability/:therapistId`
 - **Frontend-Backend Integration**: TanStack Query for data fetching with automatic caching. Optimized mutations for patient details (e.g., `updateNotesMutation` invalidates only patient history, `updatePaymentMutation` invalidates patient history and dashboard). Zod for validation on both frontend and backend.
 - **Data Seeding**: Includes example data: 12 patients, multiple appointments, categorized exercises, patient feedback, 6 default FAQs.
 

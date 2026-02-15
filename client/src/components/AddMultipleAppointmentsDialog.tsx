@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Calendar } from "@/components/ui/calendar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import type { Patient, InsertAppointment, Appointment, Therapist } from '@shared/schema';
+import type { Patient, InsertAppointment, Appointment, Therapist, TherapistAvailability } from '@shared/schema';
 
 const WEEKDAY_SLOTS = [
   '08:00', '08:40', '09:20', '10:00', '10:40', '11:20',
@@ -60,6 +60,20 @@ export default function AddMultipleAppointmentsDialog() {
   const { data: existingAppointments = [] } = useQuery<Appointment[]>({
     queryKey: ['/api/appointments'],
   });
+
+  const { data: therapistAvailability = [] } = useQuery<TherapistAvailability[]>({
+    queryKey: ['/api/therapist-availability', therapistId],
+    enabled: !!therapistId,
+  });
+
+  const isTimeOutsideAvailability = (dateStr: string, time: string): boolean => {
+    if (!therapistId || therapistAvailability.length === 0) return false;
+    const date = new Date(dateStr + 'T12:00:00');
+    const dayOfWeek = date.getDay() === 0 ? 7 : date.getDay();
+    const dayAvail = therapistAvailability.find(a => a.dayOfWeek === dayOfWeek);
+    if (!dayAvail) return true;
+    return time < dayAvail.startTime || time >= dayAvail.endTime;
+  };
 
   const createMultipleAppointmentsMutation = useMutation({
     mutationFn: async (appointments: InsertAppointment[]) => {
@@ -455,7 +469,7 @@ export default function AddMultipleAppointmentsDialog() {
                   const dateStr = formatDateKey(date);
                   const occupiedTimes = getOccupiedTimes(date);
                   const daySlots = getTimeSlotsForDate(dateStr);
-                  const availableSlots = daySlots.filter(time => !occupiedTimes.has(time));
+                  const availableSlots = daySlots.filter(time => !occupiedTimes.has(time) && !isTimeOutsideAvailability(dateStr, time));
 
                   return (
                     <Card key={idx} className="border-2">
@@ -485,13 +499,15 @@ export default function AddMultipleAppointmentsDialog() {
                           <SelectContent>
                             {daySlots.map(time => {
                               const isOccupied = occupiedTimes.has(time);
+                              const outsideAvail = isTimeOutsideAvailability(dateStr, time);
+                              const isDisabled = isOccupied || outsideAvail;
                               return (
                                 <SelectItem 
                                   key={time} 
                                   value={time}
-                                  disabled={isOccupied}
+                                  disabled={isDisabled}
                                 >
-                                  {time} {isOccupied && '(Lleno - 2/2)'}
+                                  {time} {outsideAvail ? '(Fuera de horario)' : isOccupied ? '(Lleno - 2/2)' : ''}
                                 </SelectItem>
                               );
                             })}

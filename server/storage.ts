@@ -32,11 +32,14 @@ import {
   type InsertMedicalAppointment,
   type ParkingSpot,
   type InsertParkingSpot,
+  type TherapistAvailability,
+  type InsertTherapistAvailability,
   type ParkingReservation,
   type InsertParkingReservation,
   users,
   patients,
   therapists,
+  therapistAvailability,
   appointments,
   exercises,
   patientExercises,
@@ -142,6 +145,10 @@ export interface IStorage {
   createMedicalProfessional(professional: InsertMedicalProfessional): Promise<MedicalProfessional>;
   updateMedicalProfessional(id: string, professional: Partial<InsertMedicalProfessional>): Promise<MedicalProfessional | undefined>;
   deleteMedicalProfessional(id: string): Promise<boolean>;
+
+  // Therapist Availability methods
+  getTherapistAvailability(therapistId: string): Promise<TherapistAvailability[]>;
+  setTherapistAvailability(therapistId: string, availabilities: Omit<InsertTherapistAvailability, 'therapistId'>[]): Promise<TherapistAvailability[]>;
 
   // Medical Availability methods
   getMedicalAvailability(professionalId: string): Promise<MedicalAvailability[]>;
@@ -541,6 +548,21 @@ export class DatabaseStorage implements IStorage {
   async deleteMedicalProfessional(id: string): Promise<boolean> {
     const result = await db.delete(medicalProfessionals).where(eq(medicalProfessionals.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Therapist Availability methods
+  async getTherapistAvailability(therapistId: string): Promise<TherapistAvailability[]> {
+    return await db.select().from(therapistAvailability)
+      .where(eq(therapistAvailability.therapistId, therapistId))
+      .orderBy(therapistAvailability.dayOfWeek);
+  }
+
+  async setTherapistAvailability(therapistId: string, availabilities: Omit<InsertTherapistAvailability, 'therapistId'>[]): Promise<TherapistAvailability[]> {
+    await db.delete(therapistAvailability).where(eq(therapistAvailability.therapistId, therapistId));
+    if (availabilities.length === 0) return [];
+    const values = availabilities.map(a => ({ ...a, therapistId }));
+    const result = await db.insert(therapistAvailability).values(values).returning();
+    return result;
   }
 
   // Medical Availability methods

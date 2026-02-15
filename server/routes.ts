@@ -1239,6 +1239,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============ THERAPIST AVAILABILITY ROUTES ============
+
+  app.get("/api/therapist-availability/:therapistId", async (req, res) => {
+    try {
+      const availability = await storage.getTherapistAvailability(req.params.therapistId);
+      res.json(availability);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch therapist availability" });
+    }
+  });
+
+  app.get("/api/therapist-availability", async (req, res) => {
+    try {
+      const allTherapists = await storage.getAllTherapists();
+      const allAvailability: Record<string, any[]> = {};
+      for (const t of allTherapists) {
+        allAvailability[t.id] = await storage.getTherapistAvailability(t.id);
+      }
+      res.json(allAvailability);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch all therapist availability" });
+    }
+  });
+
+  app.put("/api/therapist-availability/:therapistId", async (req, res) => {
+    try {
+      const { availabilities } = req.body;
+      const result = await storage.setTherapistAvailability(req.params.therapistId, availabilities || []);
+      res.json(result);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to set therapist availability" });
+    }
+  });
+
   // ============ MEDICAL AVAILABILITY ROUTES ============
 
   app.get("/api/medical-availability/:professionalId", async (req, res) => {

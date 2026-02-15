@@ -57,6 +57,21 @@ export const insertTherapistSchema = createInsertSchema(therapists).omit({
 export type InsertTherapist = z.infer<typeof insertTherapistSchema>;
 export type Therapist = typeof therapists.$inferSelect;
 
+export const therapistAvailability = pgTable("therapist_availability", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  therapistId: varchar("therapist_id").notNull().references(() => therapists.id, { onDelete: "cascade" }),
+  dayOfWeek: integer("day_of_week").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+});
+
+export const insertTherapistAvailabilitySchema = createInsertSchema(therapistAvailability).omit({
+  id: true,
+});
+
+export type InsertTherapistAvailability = z.infer<typeof insertTherapistAvailabilitySchema>;
+export type TherapistAvailability = typeof therapistAvailability.$inferSelect;
+
 // Appointment status enum
 export const appointmentStatusEnum = pgEnum("appointment_status", ["scheduled", "completed", "cancelled"]);
 

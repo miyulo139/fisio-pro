@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Pencil, Trash2, MessageCircle, HelpCircle, ToggleLeft, ToggleRight, UserCog, Stethoscope, Car, Clock } from "lucide-react";
-import type { Faq, Therapist, MedicalProfessional, MedicalAvailability, ParkingSpot } from "@shared/schema";
+import type { Faq, Therapist, MedicalProfessional, MedicalAvailability, TherapistAvailability, ParkingSpot } from "@shared/schema";
 
 const FAQ_CATEGORIES = ["General", "Precios", "Servicios", "Horarios", "Tratamientos", "Ubicación"];
 
@@ -40,6 +40,9 @@ export default function Configuracion() {
   const [showTherapistDialog, setShowTherapistDialog] = useState(false);
   const [editingTherapist, setEditingTherapist] = useState<Therapist | null>(null);
   const [therapistForm, setTherapistForm] = useState({ name: "", specialty: "", color: "#64B6AC" });
+  const [therapistAvailabilityForm, setTherapistAvailabilityForm] = useState<AvailabilityEntry[]>(
+    [1, 2, 3, 4, 5, 6].map(d => ({ dayOfWeek: d, startTime: "08:00", endTime: "20:00", enabled: false }))
+  );
 
   const [showProfessionalDialog, setShowProfessionalDialog] = useState(false);
   const [editingProfessional, setEditingProfessional] = useState<MedicalProfessional | null>(null);
@@ -72,10 +75,31 @@ export default function Configuracion() {
     queryKey: ["/api/parking-spots"],
   });
 
+  const { data: currentTherapistAvailability } = useQuery<TherapistAvailability[]>({
+    queryKey: ["/api/therapist-availability", editingTherapist?.id],
+    enabled: !!editingTherapist,
+  });
+
   const { data: currentAvailability } = useQuery<MedicalAvailability[]>({
     queryKey: ["/api/medical-availability", editingProfessional?.id],
     enabled: !!editingProfessional,
   });
+
+  useEffect(() => {
+    if (currentTherapistAvailability && editingTherapist) {
+      setTherapistAvailabilityForm(
+        [1, 2, 3, 4, 5, 6].map(d => {
+          const existing = currentTherapistAvailability.find(a => a.dayOfWeek === d);
+          return {
+            dayOfWeek: d,
+            startTime: existing?.startTime || "08:00",
+            endTime: existing?.endTime || "20:00",
+            enabled: !!existing,
+          };
+        })
+      );
+    }
+  }, [currentTherapistAvailability, editingTherapist]);
 
   useEffect(() => {
     if (currentAvailability && editingProfessional) {
@@ -163,6 +187,18 @@ export default function Configuracion() {
     },
   });
 
+  const saveTherapistAvailabilityMutation = useMutation({
+    mutationFn: ({ therapistId, availabilities }: { therapistId: string; availabilities: { dayOfWeek: number; startTime: string; endTime: string }[] }) =>
+      apiRequest("PUT", `/api/therapist-availability/${therapistId}`, { availabilities }),
+    onSuccess: () => {
+      if (editingTherapist) {
+        queryClient.invalidateQueries({ queryKey: ["/api/therapist-availability", editingTherapist.id] });
+      }
+      queryClient.invalidateQueries({ queryKey: ["/api/therapist-availability"] });
+      toast({ title: "Disponibilidad actualizada exitosamente" });
+    },
+  });
+
   const createProfessionalMutation = useMutation({
     mutationFn: (data: { name: string; role: string; specialty?: string; color: string }) =>
       apiRequest("POST", "/api/medical-professionals", data),
@@ -238,6 +274,9 @@ export default function Configuracion() {
 
   function resetTherapistForm() {
     setTherapistForm({ name: "", specialty: "", color: "#64B6AC" });
+    setTherapistAvailabilityForm(
+      [1, 2, 3, 4, 5, 6].map(d => ({ dayOfWeek: d, startTime: "08:00", endTime: "20:00", enabled: false }))
+    );
     setEditingTherapist(null);
   }
 
@@ -266,6 +305,12 @@ export default function Configuracion() {
 
     if (editingTherapist) {
       updateTherapistMutation.mutate({ id: editingTherapist.id, data });
+      const enabledDays = therapistAvailabilityForm.filter(a => a.enabled).map(a => ({
+        dayOfWeek: a.dayOfWeek,
+        startTime: a.startTime,
+        endTime: a.endTime,
+      }));
+      saveTherapistAvailabilityMutation.mutate({ therapistId: editingTherapist.id, availabilities: enabledDays });
     } else {
       createTherapistMutation.mutate(data);
     }
@@ -790,8 +835,13 @@ export default function Configuracion() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={showTherapistDialog} onOpenChange={setShowTherapistDialog}>
-        <DialogContent>
+      <Dialog open={showTherapistDialog} onOpenChange={(open) => {
+        setShowTherapistDialog(open);
+        if (!open) {
+          setEditingTherapist(null);
+        }
+      }}>
+        <DialogContent className="max-w-lg">
           <DialogHeader>
             <DialogTitle>{editingTherapist ? "Editar Fisioterapeuta" : "Nuevo Fisioterapeuta"}</DialogTitle>
           </DialogHeader>
@@ -823,6 +873,57 @@ export default function Configuracion() {
                 data-testid="input-therapist-color"
               />
             </div>
+            {editingTherapist && (
+              <div>
+                <div className="flex items-center gap-2 mb-3">
+                  <Clock className="h-4 w-4 text-muted-foreground" />
+                  <label className="text-sm font-medium">Disponibilidad Semanal</label>
+                </div>
+                <div className="space-y-3">
+                  {therapistAvailabilityForm.map((entry, index) => (
+                    <div key={entry.dayOfWeek} className="flex items-center gap-3" data-testid={`therapist-availability-day-${entry.dayOfWeek}`}>
+                      <div className="flex items-center gap-2 min-w-[120px]">
+                        <Checkbox
+                          checked={entry.enabled}
+                          onCheckedChange={(checked) => {
+                            const updated = [...therapistAvailabilityForm];
+                            updated[index] = { ...updated[index], enabled: !!checked };
+                            setTherapistAvailabilityForm(updated);
+                          }}
+                          data-testid={`therapist-checkbox-day-${entry.dayOfWeek}`}
+                        />
+                        <span className="text-sm">{DAY_NAMES[entry.dayOfWeek]}</span>
+                      </div>
+                      <Input
+                        type="time"
+                        value={entry.startTime}
+                        onChange={(e) => {
+                          const updated = [...therapistAvailabilityForm];
+                          updated[index] = { ...updated[index], startTime: e.target.value };
+                          setTherapistAvailabilityForm(updated);
+                        }}
+                        disabled={!entry.enabled}
+                        className="w-[120px]"
+                        data-testid={`therapist-input-start-time-${entry.dayOfWeek}`}
+                      />
+                      <span className="text-sm text-muted-foreground">a</span>
+                      <Input
+                        type="time"
+                        value={entry.endTime}
+                        onChange={(e) => {
+                          const updated = [...therapistAvailabilityForm];
+                          updated[index] = { ...updated[index], endTime: e.target.value };
+                          setTherapistAvailabilityForm(updated);
+                        }}
+                        disabled={!entry.enabled}
+                        className="w-[120px]"
+                        data-testid={`therapist-input-end-time-${entry.dayOfWeek}`}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <DialogClose asChild>
@@ -830,10 +931,10 @@ export default function Configuracion() {
             </DialogClose>
             <Button
               onClick={handleSaveTherapist}
-              disabled={createTherapistMutation.isPending || updateTherapistMutation.isPending}
+              disabled={createTherapistMutation.isPending || updateTherapistMutation.isPending || saveTherapistAvailabilityMutation.isPending}
               data-testid="button-save-therapist"
             >
-              {createTherapistMutation.isPending || updateTherapistMutation.isPending ? "Guardando..." : "Guardar"}
+              {createTherapistMutation.isPending || updateTherapistMutation.isPending || saveTherapistAvailabilityMutation.isPending ? "Guardando..." : "Guardar"}
             </Button>
           </DialogFooter>
         </DialogContent>
