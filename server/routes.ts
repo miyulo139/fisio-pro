@@ -1010,6 +1010,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/session-packs", async (req, res) => {
+    try {
+      const packs = await storage.getAllActiveSessionPacks();
+      res.json(packs);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch session packs" });
+    }
+  });
+
   // ============ WHATSAPP ROUTES ============
 
   // WhatsApp status

@@ -10,7 +10,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ArrowLeft, Calendar, CheckCircle2, XCircle, Clock, DollarSign } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import type { Appointment, Patient, PatientExercise, Exercise } from '@shared/schema';
+import type { Appointment, Patient, PatientExercise, Exercise, SessionPack } from '@shared/schema';
 
 interface PatientHistory {
   patient: Patient;
@@ -103,6 +103,44 @@ export default function PatientDetail() {
       toast({
         title: "Paciente actualizado",
       });
+    },
+  });
+
+  const { data: sessionPacks = [] } = useQuery<SessionPack[]>({
+    queryKey: ['/api/session-packs', id],
+    queryFn: async () => {
+      const response = await fetch(`/api/session-packs/${id}`);
+      if (!response.ok) throw new Error('Failed to fetch session packs');
+      return response.json();
+    },
+    enabled: !!id,
+  });
+
+  const activeSessionPack = sessionPacks.find(sp => sp.status === 'active');
+
+  const createSessionPackMutation = useMutation({
+    mutationFn: async (data: { totalSessions: number; maxReschedules: number }) => {
+      return await apiRequest('POST', '/api/session-packs', {
+        patientId: id,
+        totalSessions: data.totalSessions,
+        maxReschedules: data.maxReschedules,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/session-packs', id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/session-packs'] });
+      toast({ title: "Paquete de sesiones creado" });
+    },
+  });
+
+  const updateSessionPackMutation = useMutation({
+    mutationFn: async ({ packId, data }: { packId: string; data: Record<string, unknown> }) => {
+      return await apiRequest('PATCH', `/api/session-packs/${packId}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/session-packs', id] });
+      queryClient.invalidateQueries({ queryKey: ['/api/session-packs'] });
+      toast({ title: "Paquete actualizado" });
     },
   });
 
@@ -300,6 +338,90 @@ export default function PatientDetail() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            Paquete de Sesiones
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {activeSessionPack ? (
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Sesiones Completadas</p>
+                  <p className="text-2xl font-bold" data-testid="session-pack-used">
+                    {activeSessionPack.usedSessions}/{activeSessionPack.totalSessions}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Reprogramaciones</p>
+                  <p className="text-2xl font-bold text-destructive" data-testid="session-pack-reschedules">
+                    {activeSessionPack.rescheduleCount}/{activeSessionPack.maxReschedules}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Cancelaciones</p>
+                  <p className="text-2xl font-bold" data-testid="session-pack-cancelled">
+                    {activeSessionPack.cancelledSessions}
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-sm text-muted-foreground">Estado</p>
+                  <Badge variant="outline" className="mt-1" data-testid="session-pack-status">
+                    {activeSessionPack.status === 'active' ? 'Activo' : activeSessionPack.status === 'completed' ? 'Completado' : 'Expirado'}
+                  </Badge>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 pt-2 border-t flex-wrap">
+                <span className="text-sm text-muted-foreground">Máximo de reprogramaciones:</span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={activeSessionPack.maxReschedules <= 0}
+                    onClick={() => updateSessionPackMutation.mutate({
+                      packId: activeSessionPack.id,
+                      data: { maxReschedules: activeSessionPack.maxReschedules - 1 },
+                    })}
+                    data-testid="button-decrease-max-reschedules"
+                  >
+                    -
+                  </Button>
+                  <span className="font-bold text-lg min-w-[2ch] text-center" data-testid="text-max-reschedules">
+                    {activeSessionPack.maxReschedules}
+                  </span>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => updateSessionPackMutation.mutate({
+                      packId: activeSessionPack.id,
+                      data: { maxReschedules: activeSessionPack.maxReschedules + 1 },
+                    })}
+                    data-testid="button-increase-max-reschedules"
+                  >
+                    +
+                  </Button>
+                </div>
+                <span className="text-xs text-muted-foreground">(Expandir si faltó por motivos de salud)</span>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <p className="text-muted-foreground text-sm">Este paciente no tiene un paquete de sesiones activo.</p>
+              <Button
+                variant="outline"
+                onClick={() => createSessionPackMutation.mutate({ totalSessions: 10, maxReschedules: 2 })}
+                disabled={createSessionPackMutation.isPending}
+                data-testid="button-create-session-pack"
+              >
+                Crear Paquete (10 sesiones)
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

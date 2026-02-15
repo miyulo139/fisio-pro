@@ -2,6 +2,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Clock, User } from "lucide-react";
+import type { SessionPack } from '@shared/schema';
 
 interface AppointmentCardProps {
   id: string;
@@ -12,6 +13,7 @@ interface AppointmentCardProps {
   price: number;
   therapistName?: string;
   therapistColor?: string;
+  sessionPack?: SessionPack;
   onComplete?: (id: string) => void;
   onCancel?: (id: string) => void;
 }
@@ -31,6 +33,7 @@ export default function AppointmentCard({
   price,
   therapistName,
   therapistColor,
+  sessionPack,
   onComplete,
   onCancel
 }: AppointmentCardProps) {
@@ -41,11 +44,24 @@ export default function AppointmentCard({
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-2">
+            <div className="flex items-center gap-2 mb-2 flex-wrap">
               <User className="h-4 w-4 text-muted-foreground" />
               <h4 className="font-semibold truncate" data-testid={`appointment-patient-${id}`}>
                 {patientName}
               </h4>
+              {sessionPack && (
+                <div className="flex items-center gap-1.5" data-testid={`session-counters-${id}`}>
+                  <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-mono">
+                    {sessionPack.usedSessions}/{sessionPack.totalSessions}
+                  </Badge>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] px-1.5 py-0 font-mono text-destructive border-destructive/30"
+                  >
+                    {sessionPack.rescheduleCount}/{sessionPack.maxReschedules}
+                  </Badge>
+                </div>
+              )}
             </div>
             {therapistName && (
               <div className="flex items-center gap-2 text-sm mb-1">

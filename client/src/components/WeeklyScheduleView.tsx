@@ -4,12 +4,13 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ChevronLeft, ChevronRight, Clock, User } from "lucide-react";
-import type { Appointment, Therapist, Patient } from '@shared/schema';
+import type { Appointment, Therapist, Patient, SessionPack } from '@shared/schema';
 
 interface WeeklyScheduleViewProps {
   appointments: Appointment[];
   therapists: Therapist[];
   patients: Patient[];
+  sessionPackMap?: Record<string, SessionPack>;
   onAppointmentClick?: (appointment: Appointment) => void;
   selectedTherapist?: string;
   onTherapistFilterChange?: (therapistId: string) => void;
@@ -78,6 +79,7 @@ export default function WeeklyScheduleView({
   appointments,
   therapists,
   patients,
+  sessionPackMap = {},
   onAppointmentClick,
   selectedTherapist = 'all',
   onTherapistFilterChange,
@@ -267,6 +269,16 @@ export default function WeeklyScheduleView({
                                     <span className="font-semibold truncate" style={{ color: therapist.color }}>
                                       {pName.split(' ')[0]}
                                     </span>
+                                    {(() => {
+                                      const sp = sessionPackMap[apt.patientId];
+                                      if (sp) return (
+                                        <span className="text-[9px] shrink-0 flex items-center gap-0.5">
+                                          <span className="text-muted-foreground">{sp.usedSessions}/{sp.totalSessions}</span>
+                                          <span className="text-destructive">{sp.rescheduleCount}/{sp.maxReschedules}</span>
+                                        </span>
+                                      );
+                                      return null;
+                                    })()}
                                     <span className="text-[9px] text-muted-foreground shrink-0">2/2</span>
                                     {isCompleted && (
                                       <span className="text-[9px] text-muted-foreground shrink-0">&#10003;</span>
@@ -284,6 +296,7 @@ export default function WeeklyScheduleView({
                                 if (apt) {
                                   const pName = patientMap[apt.patientId] || '?';
                                   const isCompleted = apt.status === 'completed';
+                                  const sp = sessionPackMap[apt.patientId];
                                   return (
                                     <button
                                       key={`${therapist.id}-${slotNum}`}
@@ -294,7 +307,7 @@ export default function WeeklyScheduleView({
                                       }}
                                       onClick={() => onAppointmentClick?.(apt)}
                                       data-testid={`slot-occupied-${dateStr}-${time}-${therapist.id}-${slotNum}`}
-                                      title={`${pName} - ${therapist.name} - ${isCompleted ? 'Completada' : 'Programada'}`}
+                                      title={`${pName} - ${therapist.name} - ${isCompleted ? 'Completada' : 'Programada'}${sp ? ` - Sesiones: ${sp.usedSessions}/${sp.totalSessions} - Reprogramaciones: ${sp.rescheduleCount}/${sp.maxReschedules}` : ''}`}
                                     >
                                       <span
                                         className="font-semibold truncate"
@@ -302,6 +315,12 @@ export default function WeeklyScheduleView({
                                       >
                                         {pName.split(' ')[0]}
                                       </span>
+                                      {sp && (
+                                        <span className="text-[9px] shrink-0 flex items-center gap-0.5">
+                                          <span className="text-muted-foreground">{sp.usedSessions}/{sp.totalSessions}</span>
+                                          <span className="text-destructive">{sp.rescheduleCount}/{sp.maxReschedules}</span>
+                                        </span>
+                                      )}
                                       {isCompleted && (
                                         <span className="text-[9px] text-muted-foreground shrink-0">&#10003;</span>
                                       )}

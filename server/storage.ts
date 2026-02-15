@@ -122,6 +122,7 @@ export interface IStorage {
   // Session Pack methods
   getSessionPacksByPatient(patientId: string): Promise<SessionPack[]>;
   getActiveSessionPack(patientId: string): Promise<SessionPack | undefined>;
+  getAllActiveSessionPacks(): Promise<SessionPack[]>;
   createSessionPack(pack: InsertSessionPack): Promise<SessionPack>;
   updateSessionPack(id: string, pack: Partial<InsertSessionPack>): Promise<SessionPack | undefined>;
 
@@ -460,6 +461,11 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(sessionPacks.patientId, patientId), eq(sessionPacks.status, 'active')))
       .limit(1);
     return result[0];
+  }
+
+  async getAllActiveSessionPacks(): Promise<SessionPack[]> {
+    return await db.select().from(sessionPacks)
+      .where(eq(sessionPacks.status, 'active'));
   }
 
   async createSessionPack(pack: InsertSessionPack): Promise<SessionPack> {

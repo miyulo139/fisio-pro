@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Check, X, Trash2, Filter, CheckSquare, Square, CalendarDays, CalendarRange, Stethoscope, Car } from "lucide-react";
-import type { Appointment, Patient, Therapist } from '@shared/schema';
+import type { Appointment, Patient, Therapist, SessionPack } from '@shared/schema';
 
 interface AppointmentWithPatient extends Appointment {
   patientName?: string;
@@ -60,6 +60,10 @@ export default function Citas() {
 
   const { data: therapists = [] } = useQuery<Therapist[]>({
     queryKey: ['/api/therapists'],
+  });
+
+  const { data: sessionPacks = [] } = useQuery<SessionPack[]>({
+    queryKey: ['/api/session-packs'],
   });
 
   useEffect(() => {
@@ -105,6 +109,12 @@ export default function Citas() {
     therapists.forEach(t => { map[t.id] = t; });
     return map;
   }, [therapists]);
+
+  const sessionPackMap = useMemo(() => {
+    const map: Record<string, SessionPack> = {};
+    sessionPacks.forEach(sp => { map[sp.patientId] = sp; });
+    return map;
+  }, [sessionPacks]);
 
   const appointmentsWithDetails: AppointmentWithPatient[] = appointments.map(apt => {
     const patient = patients.find(p => p.id === apt.patientId);
@@ -341,6 +351,7 @@ export default function Citas() {
           appointments={appointments}
           therapists={therapists}
           patients={patients}
+          sessionPackMap={sessionPackMap}
           selectedTherapist={filterTherapist}
           onTherapistFilterChange={setFilterTherapist}
           onAppointmentClick={(apt) => {
@@ -549,6 +560,7 @@ export default function Citas() {
                         price={typeof appointment.price === 'string' ? parseFloat(appointment.price) : appointment.price}
                         therapistName={appointment.therapistName}
                         therapistColor={appointment.therapistColor}
+                        sessionPack={sessionPackMap[appointment.patientId]}
                         onComplete={handleComplete}
                         onCancel={handleCancel}
                       />

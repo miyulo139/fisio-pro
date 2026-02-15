@@ -191,6 +191,8 @@ export const sessionPacks = pgTable("session_packs", {
   totalSessions: integer("total_sessions").notNull().default(10),
   usedSessions: integer("used_sessions").notNull().default(0),
   cancelledSessions: integer("cancelled_sessions").notNull().default(0),
+  rescheduleCount: integer("reschedule_count").notNull().default(0),
+  maxReschedules: integer("max_reschedules").notNull().default(2),
   pricePerSession: decimal("price_per_session", { precision: 10, scale: 2 }).notNull().default("150.00"),
   totalPrice: decimal("total_price", { precision: 10, scale: 2 }).notNull().default("1500.00"),
   status: text("status").notNull().default("active"), // active, completed, expired
