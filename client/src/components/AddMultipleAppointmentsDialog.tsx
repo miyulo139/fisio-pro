@@ -103,7 +103,11 @@ export default function AddMultipleAppointmentsDialog() {
     const appointments = existingAppointments.filter(
       apt => apt.date === dateStr && apt.therapistId === therapistId && apt.status !== 'cancelled'
     );
-    return new Set(appointments.map(apt => apt.time));
+    const countByTime: Record<string, number> = {};
+    appointments.forEach(apt => {
+      countByTime[apt.time] = (countByTime[apt.time] || 0) + 1;
+    });
+    return new Set(Object.entries(countByTime).filter(([, count]) => count >= 2).map(([time]) => time));
   };
 
   const isTimeAvailable = (date: Date, time: string): boolean => {
@@ -484,7 +488,7 @@ export default function AddMultipleAppointmentsDialog() {
                                   value={time}
                                   disabled={isOccupied}
                                 >
-                                  {time} {isOccupied && '(Ocupado)'}
+                                  {time} {isOccupied && '(Lleno - 2/2)'}
                                 </SelectItem>
                               );
                             })}

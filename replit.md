@@ -36,15 +36,15 @@ The design is inspired by Monday.com, featuring a fresh turquoise/aqua green pal
 #### Feature Specifications
 - **Dashboard**: Key statistics (total patients, revenue from paid appointments, sessions), monthly revenue chart, weekly occupancy, patient feedback graph by category (Attention, Facilities, Results, Punctuality, Communication), recent appointments. Revenue updates automatically on payment status change.
 - **Patient Management**: Full patient registration, search, alphabetical listing. Detailed patient view includes full information, upcoming appointments, complete treatment history, per-appointment payment status toggle, editable treatment notes, and statistical summary (total appointments, completed, total revenue, pending).
-- **Multi-Therapist Support**: Multiple physiotherapists with individual schedules and colors. Therapist management in Configuración page. Each appointment is assigned to a specific therapist.
-- **Appointment Management**: Weekly schedule view (therapist columns x 40-min time slot rows) and daily view with monthly calendar. Individual and multi-appointment scheduling. 40-minute session slots. A 4-step wizard for multiple appointments:
+- **Multi-Therapist Support**: Multiple physiotherapists with individual schedules and colors. Therapist management in Configuración page. Each appointment is assigned to a specific therapist. Each therapist can attend 2 patients per 40-min time slot.
+- **Appointment Management**: Weekly schedule view (days as columns, each time slot cell shows 2 spaces per therapist with color-coding) and daily view with monthly calendar. Individual and multi-appointment scheduling. 40-minute session slots. A 4-step wizard for multiple appointments:
     1.  **Patient**: Select patient, therapist, and session price.
     2.  **Dates**: Interactive calendar (`react-day-picker`) with multi-date selection, availability indicators, and existing appointment counts.
     3.  **Times**: Assign times for selected dates (40-min intervals: 08:00-19:20), showing available slots per therapist and marking occupied times as disabled.
     4.  **Review**: Final confirmation with summary, therapist info, real-time conflict detection, and auto-calculated total.
     - Fixed footer with contextual navigation buttons for the wizard.
     - Google Calendar integration for automatic sync (OAuth 2.0, event creation/update/deletion, reminders). Events include therapist name.
-    - Weekly view: Mon-Sat grid with therapist columns, color-coded appointments, filter by therapist.
+    - Weekly view: Mon-Sat grid, each cell shows 2 spaces per therapist (color-coded), filter by therapist.
     - Daily view, appointment statuses (scheduled, completed, cancelled), daily revenue summary.
     - Advanced filters: By patient, therapist, date range, with clear filter button.
     - Group editing: Multi-selection with checkboxes, "Select All/Deselect All", group actions (complete, cancel, delete), confirmation dialogs, auto-reset on filter/date change.

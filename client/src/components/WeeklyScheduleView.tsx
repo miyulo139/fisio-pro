@@ -16,6 +16,7 @@ interface WeeklyScheduleViewProps {
 }
 
 const SLOT_DURATION = 40;
+const SLOTS_PER_THERAPIST = 2;
 
 function generateTimeSlots(isSaturday: boolean): string[] {
   const slots: string[] = [];
@@ -58,6 +59,14 @@ function formatDateStr(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function formatTimeRange(time: string): string {
+  const [h, m] = time.split(':').map(Number);
+  const endMinutes = h * 60 + m + SLOT_DURATION;
+  const endH = Math.floor(endMinutes / 60);
+  const endM = endMinutes % 60;
+  return `${time} - ${endH.toString().padStart(2, '0')}:${endM.toString().padStart(2, '0')}`;
+}
+
 const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
 
 export default function WeeklyScheduleView({
@@ -96,28 +105,24 @@ export default function WeeklyScheduleView({
     return map;
   }, [patients]);
 
-  const appointmentMap = useMemo(() => {
-    const map: Record<string, Appointment> = {};
+  const appointmentsBySlot = useMemo(() => {
+    const map: Record<string, Appointment[]> = {};
     appointments
       .filter(a => a.status !== 'cancelled')
       .forEach(a => {
         const key = `${a.date}_${a.time}_${a.therapistId || 'none'}`;
-        map[key] = a;
+        if (!map[key]) map[key] = [];
+        map[key].push(a);
       });
     return map;
   }, [appointments]);
 
-  const getAppointment = (date: string, time: string, therapistId: string): Appointment | undefined => {
-    return appointmentMap[`${date}_${time}_${therapistId}`];
+  const getAppointmentsForSlot = (date: string, time: string, therapistId: string): Appointment[] => {
+    return appointmentsBySlot[`${date}_${time}_${therapistId}`] || [];
   };
 
   const weekStartStr = weekDates[0].toLocaleDateString('es-ES', { day: 'numeric', month: 'short' });
   const weekEndStr = weekDates[weekDates.length - 1].toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
-
-  const statusColors: Record<string, string> = {
-    scheduled: 'bg-primary/15 border-primary/30 text-primary',
-    completed: 'bg-chart-2/15 border-chart-2/30 text-chart-2',
-  };
 
   return (
     <Card>
@@ -182,7 +187,7 @@ export default function WeeklyScheduleView({
           <table className="w-full border-collapse text-sm">
             <thead>
               <tr>
-                <th className="sticky left-0 z-10 bg-card border-b border-r p-2 w-16 text-xs text-muted-foreground">
+                <th className="sticky left-0 z-10 bg-card border-b border-r p-2 w-24 text-xs text-muted-foreground">
                   <Clock className="h-3.5 w-3.5 mx-auto" />
                 </th>
                 {weekDates.map((date, dayIdx) => {
@@ -191,142 +196,135 @@ export default function WeeklyScheduleView({
                   return (
                     <th
                       key={dayIdx}
-                      className={`border-b p-2 text-center ${isToday ? 'bg-primary/5' : ''}`}
-                      colSpan={filteredTherapists.length || 1}
+                      className={`border-b border-r p-2 text-center ${isToday ? 'bg-primary/5' : ''}`}
                       data-testid={`header-day-${dayIdx}`}
                     >
                       <div className="font-semibold text-sm">{dayNames[dayIdx]}</div>
                       <div className={`text-xs ${isToday ? 'text-primary font-bold' : 'text-muted-foreground'}`}>
                         {date.getDate()}/{date.getMonth() + 1}
                       </div>
-                      {filteredTherapists.length > 1 && (
-                        <div className="flex gap-0 mt-1 justify-center">
-                          {filteredTherapists.map(t => (
-                            <div
-                              key={t.id}
-                              className="flex-1 text-center text-[10px] font-medium truncate px-0.5"
-                              style={{ color: t.color }}
-                              title={t.name}
-                            >
-                              {t.name.split(' ').pop()}
-                            </div>
-                          ))}
-                        </div>
-                      )}
                     </th>
                   );
                 })}
               </tr>
             </thead>
             <tbody>
-              {(() => {
-                const allSlots = weekdaySlots;
-                return allSlots.map((time, slotIdx) => (
-                  <tr key={time} className={slotIdx % 2 === 0 ? '' : 'bg-muted/20'}>
-                    <td className="sticky left-0 z-10 bg-card border-r p-1 text-xs text-muted-foreground text-center font-mono whitespace-nowrap">
-                      {time}
-                    </td>
-                    {weekDates.map((date, dayIdx) => {
-                      const dateStr = formatDateStr(date);
-                      const isSat = dayIdx === 5;
-                      const slotsForDay = isSat ? saturdaySlots : weekdaySlots;
-                      const isValidSlot = slotsForDay.includes(time);
-                      const isToday = formatDateStr(new Date()) === dateStr;
+              {weekdaySlots.map((time, slotIdx) => (
+                <tr key={time} className={slotIdx % 2 === 0 ? '' : 'bg-muted/20'}>
+                  <td className="sticky left-0 z-10 bg-card border-r border-b p-1 text-xs text-muted-foreground text-center font-mono whitespace-nowrap align-top pt-2">
+                    {formatTimeRange(time)}
+                  </td>
+                  {weekDates.map((date, dayIdx) => {
+                    const dateStr = formatDateStr(date);
+                    const isSat = dayIdx === 5;
+                    const slotsForDay = isSat ? saturdaySlots : weekdaySlots;
+                    const isValidSlot = slotsForDay.includes(time);
+                    const isToday = formatDateStr(new Date()) === dateStr;
 
-                      if (!isValidSlot) {
-                        return (
-                          <td
-                            key={dayIdx}
-                            colSpan={filteredTherapists.length || 1}
-                            className="border-r border-b bg-muted/40 p-0"
-                          />
-                        );
-                      }
+                    if (!isValidSlot) {
+                      return (
+                        <td
+                          key={dayIdx}
+                          className="border-r border-b bg-muted/40 p-1"
+                        />
+                      );
+                    }
 
-                      if (filteredTherapists.length === 0) {
-                        return (
-                          <td key={dayIdx} className={`border-r border-b p-1 ${isToday ? 'bg-primary/5' : ''}`}>
-                            <div className="text-xs text-muted-foreground text-center">-</div>
-                          </td>
-                        );
-                      }
+                    return (
+                      <td
+                        key={dayIdx}
+                        className={`border-r border-b p-1 align-top ${isToday ? 'bg-primary/5' : ''}`}
+                      >
+                        <div className="space-y-0.5">
+                          {filteredTherapists.length === 0 ? (
+                            <div className="text-xs text-muted-foreground text-center py-1">-</div>
+                          ) : (
+                            filteredTherapists.map(therapist => {
+                              const slotsForTherapist = getAppointmentsForSlot(dateStr, time, therapist.id);
+                              const slots: (Appointment | null)[] = [];
+                              for (let i = 0; i < SLOTS_PER_THERAPIST; i++) {
+                                slots.push(slotsForTherapist[i] || null);
+                              }
 
-                      return filteredTherapists.map(therapist => {
-                        const apt = getAppointment(dateStr, time, therapist.id);
-                        const cellBg = isToday ? 'bg-primary/5' : '';
+                              return slots.map((apt, slotNum) => {
+                                if (apt) {
+                                  const pName = patientMap[apt.patientId] || '?';
+                                  const isCompleted = apt.status === 'completed';
+                                  return (
+                                    <button
+                                      key={`${therapist.id}-${slotNum}`}
+                                      className="w-full rounded-md px-1.5 py-0.5 text-left text-xs cursor-pointer hover-elevate active-elevate-2 flex items-center gap-1.5 min-h-[22px]"
+                                      style={{
+                                        backgroundColor: therapist.color + '20',
+                                        borderLeft: `3px solid ${therapist.color}`,
+                                      }}
+                                      onClick={() => onAppointmentClick?.(apt)}
+                                      data-testid={`slot-occupied-${dateStr}-${time}-${therapist.id}-${slotNum}`}
+                                      title={`${pName} - ${therapist.name} - ${isCompleted ? 'Completada' : 'Programada'}`}
+                                    >
+                                      <span
+                                        className="font-semibold truncate"
+                                        style={{ color: therapist.color }}
+                                      >
+                                        {pName.split(' ')[0]}
+                                      </span>
+                                      {isCompleted && (
+                                        <span className="text-[9px] text-muted-foreground shrink-0">✓</span>
+                                      )}
+                                    </button>
+                                  );
+                                }
 
-                        if (apt) {
-                          const pName = patientMap[apt.patientId] || '?';
-                          const initials = pName.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase();
-                          const colorClass = statusColors[apt.status] || '';
-
-                          return (
-                            <td
-                              key={`${dayIdx}-${therapist.id}`}
-                              className={`border-r border-b p-0.5 ${cellBg}`}
-                            >
-                              <button
-                                className={`w-full rounded-md p-1 text-left text-xs border ${colorClass} hover-elevate active-elevate-2 cursor-pointer`}
-                                style={{ borderLeftWidth: 3, borderLeftColor: therapist.color }}
-                                onClick={() => onAppointmentClick?.(apt)}
-                                data-testid={`slot-${dateStr}-${time}-${therapist.id}`}
-                                title={`${pName} - ${apt.status === 'completed' ? 'Completada' : 'Programada'}`}
-                              >
-                                <div className="flex items-center gap-1">
+                                return (
                                   <div
-                                    className="w-5 h-5 rounded-full flex items-center justify-center text-[9px] font-bold shrink-0"
-                                    style={{ backgroundColor: therapist.color + '30', color: therapist.color }}
+                                    key={`${therapist.id}-${slotNum}`}
+                                    className="w-full rounded-md px-1.5 py-0.5 text-xs flex items-center gap-1.5 min-h-[22px] border border-dashed"
+                                    style={{
+                                      borderColor: therapist.color + '40',
+                                    }}
+                                    data-testid={`slot-available-${dateStr}-${time}-${therapist.id}-${slotNum}`}
+                                    title={`Disponible - ${therapist.name}`}
                                   >
-                                    {initials}
+                                    <span
+                                      className="w-2 h-2 rounded-full shrink-0"
+                                      style={{ backgroundColor: therapist.color }}
+                                    />
+                                    <span className="truncate text-muted-foreground">
+                                      {therapist.name.split(' ').slice(-1)[0]}
+                                    </span>
                                   </div>
-                                  <span className="truncate font-medium">{pName.split(' ')[0]}</span>
-                                </div>
-                              </button>
-                            </td>
-                          );
-                        }
-
-                        return (
-                          <td
-                            key={`${dayIdx}-${therapist.id}`}
-                            className={`border-r border-b p-0.5 ${cellBg}`}
-                            data-testid={`slot-empty-${dateStr}-${time}-${therapist.id}`}
-                          >
-                            <div className="w-full h-6 rounded-md" />
-                          </td>
-                        );
-                      });
-                    })}
-                  </tr>
-                ));
-              })()}
+                                );
+                              });
+                            })
+                          )}
+                        </div>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
 
         <div className="flex items-center gap-4 p-3 border-t bg-muted/30 flex-wrap">
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <div className="w-3 h-3 rounded-sm bg-primary/15 border border-primary/30" />
-            Programada
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <div className="w-3 h-3 rounded-sm bg-chart-2/15 border border-chart-2/30" />
-            Completada
-          </div>
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <div className="w-3 h-3 rounded-sm bg-muted/40 border" />
-            No disponible
-          </div>
-          {filteredTherapists.length > 1 && (
-            <div className="flex items-center gap-2 ml-auto flex-wrap">
-              {filteredTherapists.map(t => (
-                <div key={t.id} className="flex items-center gap-1 text-xs">
-                  <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.color }} />
-                  <span className="text-muted-foreground">{t.name.split(' ').slice(-1)[0]}</span>
-                </div>
-              ))}
+          {filteredTherapists.map(t => (
+            <div key={t.id} className="flex items-center gap-1.5 text-xs">
+              <div className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: t.color }} />
+              <span className="text-muted-foreground">{t.name}</span>
+              <span className="text-muted-foreground/60">({SLOTS_PER_THERAPIST} espacios)</span>
             </div>
-          )}
+          ))}
+          <div className="flex items-center gap-3 ml-auto flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="w-4 h-3 rounded-sm border border-dashed border-muted-foreground/40" />
+              Disponible
+            </div>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="w-4 h-3 rounded-sm bg-primary/20" />
+              Ocupado
+            </div>
+          </div>
         </div>
       </CardContent>
     </Card>

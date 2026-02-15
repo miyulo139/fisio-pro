@@ -59,9 +59,10 @@ export default function AddAppointmentDialog() {
 
   const isTimeOccupied = (time: string): boolean => {
     if (!formData.therapistId || !formData.date) return false;
-    return existingAppointments.some(
+    const count = existingAppointments.filter(
       apt => apt.therapistId === formData.therapistId && apt.date === formData.date && apt.time === time && apt.status !== 'cancelled'
-    );
+    ).length;
+    return count >= 2;
   };
 
   const createAppointmentMutation = useMutation({
@@ -201,7 +202,7 @@ export default function AddAppointmentDialog() {
                   const occupied = isTimeOccupied(time);
                   return (
                     <SelectItem key={time} value={time} disabled={occupied}>
-                      {time} {occupied && '(Ocupado)'}
+                      {time} {occupied && '(Lleno - 2/2)'}
                     </SelectItem>
                   );
                 })}
