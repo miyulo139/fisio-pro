@@ -91,6 +91,21 @@ export default function PatientDetail() {
     },
   });
 
+  const updateExclusiveMutation = useMutation({
+    mutationFn: async (exclusive: number) => {
+      return await apiRequest('PATCH', `/api/patients/${id}`, {
+        requiresExclusiveSlot: exclusive,
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/patients', id, 'history'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/patients'] });
+      toast({
+        title: "Paciente actualizado",
+      });
+    },
+  });
+
   if (isLoading) {
     return (
       <div className="p-8">
@@ -165,21 +180,6 @@ export default function PatientDetail() {
       treatmentNotes: notesText,
     });
   };
-
-  const updateExclusiveMutation = useMutation({
-    mutationFn: async (exclusive: number) => {
-      return await apiRequest('PATCH', `/api/patients/${id}`, {
-        requiresExclusiveSlot: exclusive,
-      });
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/patients', id, 'history'] });
-      queryClient.invalidateQueries({ queryKey: ['/api/patients'] });
-      toast({
-        title: "Paciente actualizado",
-      });
-    },
-  });
 
   const handleTogglePaid = (appointmentId: string, currentPaid: number) => {
     updatePaymentMutation.mutate({
