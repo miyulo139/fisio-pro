@@ -88,7 +88,7 @@ export const appointments = pgTable("appointments", {
   treatmentNotes: text("treatment_notes"),
   googleCalendarEventId: text("google_calendar_event_id"),
   equipmentIds: text("equipment_ids").array(),
-  insurancePlanId: varchar("insurance_plan_id"),
+  insurancePlanId: varchar("insurance_plan_id").references(() => insurancePlans.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
