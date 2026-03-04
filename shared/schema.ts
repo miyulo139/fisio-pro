@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, timestamp, decimal, pgEnum, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, timestamp, decimal, pgEnum, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -26,7 +26,7 @@ export const patients = pgTable("patients", {
   name: text("name").notNull(),
   phone: text("phone").notNull(),
   email: text("email").notNull(),
-  requiresExclusiveSlot: integer("requires_exclusive_slot").notNull().default(0),
+  requiresExclusiveSlot: boolean("requires_exclusive_slot").notNull().default(false),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -45,7 +45,7 @@ export const therapists = pgTable("therapists", {
   specialty: text("specialty"),
   color: text("color").notNull().default("#64B6AC"),
   googleCalendarId: text("google_calendar_id"),
-  isActive: integer("is_active").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -84,7 +84,7 @@ export const appointments = pgTable("appointments", {
   time: text("time").notNull(), // Format: HH:MM
   status: appointmentStatusEnum("status").notNull().default("scheduled"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull().default("150.00"),
-  isPaid: integer("is_paid").notNull().default(0), // 0 = not paid, 1 = paid
+  isPaid: boolean("is_paid").notNull().default(false),
   treatmentNotes: text("treatment_notes"),
   googleCalendarEventId: text("google_calendar_event_id"),
   equipmentIds: text("equipment_ids").array(),
@@ -97,7 +97,7 @@ export const insertAppointmentSchema = createInsertSchema(appointments).omit({
   createdAt: true,
 }).extend({
   price: z.string().or(z.number().transform(n => n.toString())),
-  isPaid: z.number().optional(),
+  isPaid: z.boolean().optional(),
   treatmentNotes: z.string().optional().nullable(),
   googleCalendarEventId: z.string().optional().nullable(),
   therapistId: z.string().optional().nullable(),
@@ -174,7 +174,7 @@ export const googleCalendarSettings = pgTable("google_calendar_settings", {
   expiryDate: timestamp("expiry_date"),
   scope: text("scope"),
   tokenType: text("token_type"),
-  isActive: integer("is_active").notNull().default(1), // 1 = active, 0 = inactive
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
@@ -220,7 +220,7 @@ export const faqs = pgTable("faqs", {
   question: text("question").notNull(),
   answer: text("answer").notNull(),
   category: text("category").notNull().default("General"), // Precios, Servicios, Horarios, General
-  isActive: integer("is_active").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
   sortOrder: integer("sort_order").notNull().default(0),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
@@ -240,7 +240,7 @@ export const medicalProfessionals = pgTable("medical_professionals", {
   role: text("role").notNull().default("doctor"), // doctor, licensed
   specialty: text("specialty"),
   color: text("color").notNull().default("#9B59B6"),
-  isActive: integer("is_active").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -293,7 +293,7 @@ export const parkingSpots = pgTable("parking_spots", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(), // e.g., "Estacionamiento 1"
   color: text("color").notNull().default("#E67E22"),
-  isActive: integer("is_active").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -350,7 +350,7 @@ export const equipment = pgTable("equipment", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   basePricePerSession: decimal("base_price_per_session", { precision: 10, scale: 2 }).notNull().default("0.00"),
-  isActive: integer("is_active").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
@@ -371,7 +371,7 @@ export const insurancePlans = pgTable("insurance_plans", {
   individualSessionPrice: decimal("individual_session_price", { precision: 10, scale: 2 }),
   packPrice: decimal("pack_price", { precision: 10, scale: 2 }),
   packSessionCount: integer("pack_session_count"),
-  isActive: integer("is_active").notNull().default(1),
+  isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 
