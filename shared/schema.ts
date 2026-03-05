@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, boolean, timestamp, decimal, pgEnum, serial } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, boolean, date, timestamp, decimal, pgEnum, serial } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -80,7 +80,7 @@ export const appointments = pgTable("appointments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   patientId: varchar("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
   therapistId: varchar("therapist_id").references(() => therapists.id, { onDelete: "set null" }),
-  date: text("date").notNull(), // Format: YYYY-MM-DD
+  date: date("date", { mode: "string" }).notNull(),
   time: text("time").notNull(), // Format: HH:MM
   status: appointmentStatusEnum("status").notNull().default("scheduled"),
   price: decimal("price", { precision: 10, scale: 2 }).notNull().default("150.00"),
@@ -273,7 +273,7 @@ export const medicalAppointments = pgTable("medical_appointments", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   patientId: varchar("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
   professionalId: varchar("professional_id").notNull().references(() => medicalProfessionals.id, { onDelete: "cascade" }),
-  date: text("date").notNull(), // Format: YYYY-MM-DD
+  date: date("date", { mode: "string" }).notNull(),
   time: text("time").notNull(), // Format: HH:MM
   status: text("status").notNull().default("scheduled"), // scheduled, completed, cancelled
   notes: text("notes"),
@@ -311,7 +311,7 @@ export const parkingReservations = pgTable("parking_reservations", {
   appointmentId: varchar("appointment_id").references(() => appointments.id, { onDelete: "cascade" }),
   spotId: varchar("spot_id").notNull().references(() => parkingSpots.id, { onDelete: "cascade" }),
   patientId: varchar("patient_id").notNull().references(() => patients.id, { onDelete: "cascade" }),
-  date: text("date").notNull(), // Format: YYYY-MM-DD
+  date: date("date", { mode: "string" }).notNull(),
   time: text("time").notNull(), // Format: HH:MM
   status: text("status").notNull().default("reserved"), // reserved, completed, cancelled
   createdAt: timestamp("created_at").defaultNow().notNull(),
